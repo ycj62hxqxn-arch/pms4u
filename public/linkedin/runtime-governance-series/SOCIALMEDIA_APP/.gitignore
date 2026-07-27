@@ -35,3 +35,7 @@ data/kge_reasoning_traces.jsonl
 .kge-stage4-backup/
 
 .kge-stage4-backup/
+.gxe-phase1-backup/
+.gxe-compatibility-backup/
+.gxe-phase2-backup/
+.gxe-phase3-backup/
