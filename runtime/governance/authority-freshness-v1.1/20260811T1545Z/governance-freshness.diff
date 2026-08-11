@@ -1,0 +1,313 @@
+diff --git a/governance-core/src/api/main.py b/governance-core/src/api/main.py
+index 051ef36..8b6e156 100644
+--- a/governance-core/src/api/main.py
++++ b/governance-core/src/api/main.py
+@@ -2,14 +2,16 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException, stat
+ from fastapi.middleware.cors import CORSMiddleware
+ from sqlalchemy.orm import Session
+ from sqlalchemy import select
++from sqlalchemy.exc import IntegrityError
+ from typing import List, Optional
+ import uuid
+ import os
+ import json
+ import hashlib
++from datetime import datetime, timezone, timedelta
+ 
+ from .db_session import get_db, engine, init_db
+-from src.db.models import Base, ExecutionEvent, ProjectionEntity
++from src.db.models import Base, ExecutionEvent, ProjectionEntity, AuthorityNonce
+ from src.db.ledger import EventSourcedLedger
+ from src.api.websocket_bus import bus
+ from governance_sdk.ui_contracts import GovernanceEventUI, ExecutionTraceViewerProps, ConstitutionalEventBusMessage
+@@ -198,6 +200,10 @@ class ExecutionRequestSchema(BaseModel):
+     authority_token: Optional[str] = None
+     authority_public_key_id: str
+     authority_signature: str
++    request_id: str
++    authority_nonce: str
++    authority_issued_at: str
++    authority_expires_at: str
+     reason: str
+     business_event_id: Optional[str] = None
+     workflow_id: Optional[str] = None
+@@ -214,6 +220,63 @@ AUTHORITATIVE_LEDGER_PATH = os.environ.get(
+     "authoritative_ledger.jsonl",
+ )
+ 
++AUTHORITY_CLOCK_SKEW = timedelta(
++    seconds=int(os.environ.get("AUTHORITY_CLOCK_SKEW_SECONDS", "300"))
++)
++
++
++def _parse_authority_timestamp(value: str) -> datetime:
++    raw_value = value.strip()
++    normalized = raw_value[:-1] + "+00:00" if raw_value.endswith("Z") else raw_value
++    parsed = datetime.fromisoformat(normalized)
++    if parsed.tzinfo is None:
++        raise ValueError("Timestamp must be timezone-aware")
++    return parsed.astimezone(timezone.utc).replace(microsecond=0)
++
++
++def _canonical_authority_timestamp(value: str) -> str:
++    return _parse_authority_timestamp(value).isoformat().replace("+00:00", "Z")
++
++
++def _authority_deny(
++    *,
++    correlation_id: str,
++    req: ExecutionRequestSchema,
++    authority_level: str,
++    authority_scope: str,
++    status_code: int,
++    reason: str,
++    reason_code: str,
++) -> None:
++    _append_authoritative_receipt(
++        correlation_id=correlation_id,
++        entity_id=req.entity_id,
++        from_state="UNKNOWN",
++        to_state=str(req.requested_transition),
++        actor_id=req.actor,
++        authority_level=authority_level,
++        authority_scope=authority_scope,
++        verdict="DENY",
++        mutation_state="FROZEN",
++        reason=reason,
++        reason_code=reason_code,
++        business_event_id=req.business_event_id,
++        workflow_id=req.workflow_id,
++        domain_object_id=req.domain_object_id,
++        amount=req.amount,
++        currency=req.currency,
++        counterparty_id=req.counterparty_id,
++        consequence_domain=req.consequence_domain,
++    )
++    raise HTTPException(status_code=status_code, detail=reason_code)
++
++
++def _classify_nonce_integrity_error(error: IntegrityError) -> tuple[int, str]:
++    message = str(error.orig).lower()
++    if "request_id" in message:
++        return 409, "AUTHORITY_REQUEST_REPLAY"
++    return 409, "AUTHORITY_NONCE_REPLAY"
++
+ 
+ def _authoritative_previous_hash(
+     entity_id: str,
+@@ -322,6 +385,57 @@ def process_execution_request(req: ExecutionRequestSchema, request: Request, db:
+     except ValueError:
+         authority_target = None
+ 
++    try:
++        authority_issued_at = _parse_authority_timestamp(req.authority_issued_at)
++        authority_expires_at = _parse_authority_timestamp(req.authority_expires_at)
++    except ValueError:
++        _authority_deny(
++            correlation_id=correlation_id,
++            req=req,
++            authority_level="UNVERIFIED",
++            authority_scope=req.consequence_domain or "UNSPECIFIED",
++            status_code=400,
++            reason="Invalid authority timestamp format.",
++            reason_code="AUTHORITY_TIMESTAMP_INVALID",
++        )
++
++    if authority_expires_at <= authority_issued_at:
++        _authority_deny(
++            correlation_id=correlation_id,
++            req=req,
++            authority_level="UNVERIFIED",
++            authority_scope=req.consequence_domain or "UNSPECIFIED",
++            status_code=400,
++            reason="Authority expiry must be later than issuance.",
++            reason_code="AUTHORITY_TIMESTAMP_INVALID",
++        )
++
++    now_utc = datetime.now(timezone.utc).replace(microsecond=0)
++    if authority_issued_at - now_utc > AUTHORITY_CLOCK_SKEW:
++        _authority_deny(
++            correlation_id=correlation_id,
++            req=req,
++            authority_level="UNVERIFIED",
++            authority_scope=req.consequence_domain or "UNSPECIFIED",
++            status_code=403,
++            reason="Authority is not yet valid.",
++            reason_code="AUTHORITY_NOT_YET_VALID",
++        )
++
++    if now_utc >= authority_expires_at:
++        _authority_deny(
++            correlation_id=correlation_id,
++            req=req,
++            authority_level="UNVERIFIED",
++            authority_scope=req.consequence_domain or "UNSPECIFIED",
++            status_code=403,
++            reason="Authority has expired.",
++            reason_code="AUTHORITY_EXPIRED",
++        )
++
++    canonical_issued_at = authority_issued_at.isoformat().replace("+00:00", "Z")
++    canonical_expires_at = authority_expires_at.isoformat().replace("+00:00", "Z")
++
+     # Canonical signed authority statement.
+     #
+     # The caller signs exactly this deterministic payload. A textual token
+@@ -340,6 +454,10 @@ def process_execution_request(req: ExecutionRequestSchema, request: Request, db:
+             "business_event_id": req.business_event_id,
+             "workflow_id": req.workflow_id,
+             "domain_object_id": req.domain_object_id,
++            "request_id": req.request_id,
++            "authority_nonce": req.authority_nonce,
++            "authority_issued_at": canonical_issued_at,
++            "authority_expires_at": canonical_expires_at,
+         },
+         sort_keys=True,
+         separators=(",", ":"),
+@@ -347,12 +465,34 @@ def process_execution_request(req: ExecutionRequestSchema, request: Request, db:
+ 
+     signer = registry.get_signer(req.authority_public_key_id)
+ 
++    if not signer or not signer.active:
++        _authority_deny(
++            correlation_id=correlation_id,
++            req=req,
++            authority_level="UNVERIFIED",
++            authority_scope=req.consequence_domain or "UNSPECIFIED",
++            status_code=403,
++            reason="Unknown or inactive authority signer.",
++            reason_code="AUTHORITY_SIGNER_UNKNOWN",
++        )
++
+     authority_signature_valid = verifier.verify_authority_signature(
+         req.authority_public_key_id,
+         authority_message,
+         req.authority_signature,
+     )
+ 
++    if not authority_signature_valid:
++        _authority_deny(
++            correlation_id=correlation_id,
++            req=req,
++            authority_level="UNVERIFIED",
++            authority_scope=req.consequence_domain or "UNSPECIFIED",
++            status_code=403,
++            reason="Authority signature failed verification.",
++            reason_code="AUTHORITY_SIGNATURE_INVALID",
++        )
++
+     authority_scope_valid = (
+         authority_target is not None
+         and registry.is_authorized(
+@@ -362,60 +502,65 @@ def process_execution_request(req: ExecutionRequestSchema, request: Request, db:
+         )
+     )
+ 
+-    if not signer or not signer.active:
+-        authority_level = "UNVERIFIED"
+-    elif not authority_signature_valid:
+-        authority_level = "UNVERIFIED"
+-    elif not authority_scope_valid:
+-        authority_level = "UNAUTHORIZED_SCOPE"
+-    else:
+-        matching_levels = [
+-            scope.level
+-            for scope in signer.scopes
+-            if (
+-                scope.domain in {"*", req.consequence_domain or "*"}
+-                and (
+-                    "*" in scope.allowed_transitions
+-                    or authority_target.value in scope.allowed_transitions
+-                )
++    if not authority_scope_valid:
++        _authority_deny(
++            correlation_id=correlation_id,
++            req=req,
++            authority_level="UNVERIFIED",
++            authority_scope=req.consequence_domain or "UNSPECIFIED",
++            status_code=403,
++            reason="Signer scope does not authorize the requested transition.",
++            reason_code="AUTHORITY_SCOPE_DENIED",
++        )
++
++    matching_levels = [
++        scope.level
++        for scope in signer.scopes
++        if (
++            scope.domain in {"*", req.consequence_domain or "*"}
++            and (
++                "*" in scope.allowed_transitions
++                or authority_target.value in scope.allowed_transitions
+             )
+-        ]
+-
+-        # Normalize the existing bootstrap SUPER_ADMIN authority into
+-        # the execution policy's Level_2 model.
+-        authority_level = (
+-            "Level_2"
+-            if "SUPER_ADMIN" in matching_levels or "Level_2" in matching_levels
+-            else "Level_1"
+         )
++    ]
+ 
+-    # Authority proof is mandatory before any consequential transition.
+-    if authority_level in {"UNVERIFIED", "UNAUTHORIZED_SCOPE"}:
+-        _append_authoritative_receipt(
++    # Normalize the existing bootstrap SUPER_ADMIN authority into
++    # the execution policy's Level_2 model.
++    authority_level = (
++        "Level_2"
++        if "SUPER_ADMIN" in matching_levels or "Level_2" in matching_levels
++        else "Level_1"
++    )
++
++    nonce_record = AuthorityNonce(
++        nonce=req.authority_nonce,
++        request_id=req.request_id,
++        authority_public_key_id=req.authority_public_key_id,
++        entity_id=req.entity_id,
++        requested_transition=authority_target.value,
++        issued_at=authority_issued_at,
++        expires_at=authority_expires_at,
++        consumed_at=now_utc,
++    )
++
++    try:
++        db.add(nonce_record)
++        db.flush()
++    except IntegrityError as exc:
++        db.rollback()
++        status_code, reason_code = _classify_nonce_integrity_error(exc)
++        _authority_deny(
+             correlation_id=correlation_id,
+-            entity_id=req.entity_id,
+-            from_state="UNKNOWN",
+-            to_state=str(req.requested_transition),
+-            actor_id=req.actor,
++            req=req,
+             authority_level=authority_level,
+             authority_scope=req.consequence_domain or "UNSPECIFIED",
+-            verdict="DENY",
+-            mutation_state="FROZEN",
+-            reason="Cryptographic authority standing could not be established.",
+-            reason_code="AUTHORITY_PROOF_REJECTED",
+-            business_event_id=req.business_event_id,
+-            workflow_id=req.workflow_id,
+-            domain_object_id=req.domain_object_id,
+-            amount=req.amount,
+-            currency=req.currency,
+-            counterparty_id=req.counterparty_id,
+-            consequence_domain=req.consequence_domain,
+-        )
+-        raise HTTPException(
+-            status_code=403,
+-            detail="AUTHORITY_PROOF_REJECTED",
++            status_code=status_code,
++            reason="Authority freshness token has already been consumed.",
++            reason_code=reason_code,
+         )
+ 
++    # Authority proof is mandatory before any consequential transition.
+     # 1. Fetch current state from Projection
+     projection = db.execute(
+         select(ProjectionEntity).where(ProjectionEntity.entity_id == req.entity_id)

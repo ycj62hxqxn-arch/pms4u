@@ -49,3 +49,62 @@ class ProjectionEntity(Base):
     last_evidence_id = Column(String(100), nullable=True)
     last_updated = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class AuthorityNonce(Base):
+    """
+    Runtime replay-protection registry.
+
+    This table is deliberately separate from:
+      - governance_execution_events (immutable execution history)
+      - governance_projection_cache (rebuildable projection)
+
+    A nonce represents authorization freshness state, not a business
+    execution event.
+
+    The nonce value is globally unique. Insertion therefore acts as the
+    database-enforced replay boundary.
+    """
+    __tablename__ = "governance_authority_nonces"
+
+    nonce = Column(String(128), primary_key=True)
+
+    request_id = Column(
+        String(100),
+        nullable=False,
+        unique=True,
+        index=True,
+    )
+
+    authority_public_key_id = Column(
+        String(100),
+        nullable=False,
+        index=True,
+    )
+
+    entity_id = Column(
+        String(100),
+        nullable=False,
+        index=True,
+    )
+
+    requested_transition = Column(
+        String(50),
+        nullable=False,
+    )
+
+    issued_at = Column(
+        DateTime,
+        nullable=False,
+    )
+
+    expires_at = Column(
+        DateTime,
+        nullable=False,
+    )
+
+    consumed_at = Column(
+        DateTime,
+        nullable=False,
+        default=datetime.utcnow,
+    )

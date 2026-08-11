@@ -1,0 +1,21 @@
+{
+  "actor": "boundary-proof-runner",
+  "amount": 46500.0,
+  "authority_expires_at": "2026-08-11T14:37:52Z",
+  "authority_issued_at": "2026-08-11T14:26:52Z",
+  "authority_nonce": "CHAIN-NONCE-01",
+  "authority_public_key_id": "gov_pk_23bc54912c1e",
+  "authority_signature": "61d01cb7a159bbf76b99b89850e85585b03c6deda6c51ac116bc705621d100f9de754a7883ba1728068fc0a3384f6f9adc34c3fd1c3bb337721dc473620d9309",
+  "authority_token": null,
+  "business_event_id": "CHAIN-BE-01",
+  "consequence_domain": "BOUNDARY_TEST",
+  "counterparty_id": "TEST-COUNTERPARTY",
+  "currency": "EUR",
+  "decision_reason_code": null,
+  "domain_object_id": "CHAIN-EXPORTED-001",
+  "entity_id": "CHAIN-EXPORTED-001",
+  "reason": "chain step 1 INTAKE->VERIFIED",
+  "request_id": "CHAIN-REQ-01",
+  "requested_transition": "VERIFIED",
+  "workflow_id": "WF-PMS4U-BOUNDARY-CHAIN"
+}

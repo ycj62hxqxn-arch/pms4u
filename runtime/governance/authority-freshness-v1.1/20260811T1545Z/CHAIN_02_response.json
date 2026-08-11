@@ -1,0 +1,10 @@
+{
+  "approved": true,
+  "authority_signature": "6b63c1440e4ba28a5aace240337b0ec0c40eaa82969a72f10cd67201ce59aa7f758e80da51d66dc4274cd5e54bc0b0da6f591e1d5b9a229ca218fbd1b4e8e504",
+  "correlation_id": "TRACE-E2D60EEA",
+  "event_hash": "be5bf7abb03832badf1aaa650d31c2faf0e28fb1f9a1add76c5f06a9917ea835",
+  "evidence_id": "EVID-62A3A5",
+  "projection_version": 2,
+  "timestamp": "2026-08-11T14:27:52.391853Z",
+  "transition": "COMPLIANCE_PENDING"
+}

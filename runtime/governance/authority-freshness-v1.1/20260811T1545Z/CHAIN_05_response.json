@@ -1,0 +1,10 @@
+{
+  "approved": true,
+  "authority_signature": "2b250faf11eae04493e376c05b8551119b24696169f9278d13a23de3b19eb6426350b8763e0d51a0368e9a65beec69b7df53aaf8d5ebf9a8ce5bd18919871204",
+  "correlation_id": "TRACE-AD416509",
+  "event_hash": "7377e4339ea2fc55e343df4ec7bd9276ba7086096b0d4667fbab9cc67b856321",
+  "evidence_id": "EVID-25824E",
+  "projection_version": 5,
+  "timestamp": "2026-08-11T14:27:52.445094Z",
+  "transition": "EXPORT_APPROVED"
+}

@@ -1,0 +1,10 @@
+{
+  "approved": true,
+  "authority_signature": "72ae3532507a55fea5e3f9299345acbbf9a439d40b8017194b3e5c289dcb73ac703e8f6381087317190b3692b20a4301a8939f3e61eef7aedb6ac8f53dee700f",
+  "correlation_id": "TRACE-B4B848E3",
+  "event_hash": "3b167b9a6d7a8f70aaf73c1ecc9f4d90761007de1e28296ce6213e9a29cbf6ea",
+  "evidence_id": "EVID-044C15",
+  "projection_version": 6,
+  "timestamp": "2026-08-11T14:27:52.460054Z",
+  "transition": "EXPORTED"
+}

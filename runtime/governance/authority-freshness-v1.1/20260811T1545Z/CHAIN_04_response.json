@@ -1,0 +1,10 @@
+{
+  "approved": true,
+  "authority_signature": "e8acf9ba299b427914cdc0541aa6ea83492552316652829df5376b11fbcc89b129a675715d072d0ff8fff0ced2894a632b648c9f6da67e380d5ac511f6b6ff0f",
+  "correlation_id": "TRACE-F6A44F81",
+  "event_hash": "40b535d1999b38f8938336b418de4f6a4d9041001e90c4f19eb8b5007da5fe30",
+  "evidence_id": "EVID-302057",
+  "projection_version": 4,
+  "timestamp": "2026-08-11T14:27:52.419780Z",
+  "transition": "GOVERNANCE_REVIEW"
+}

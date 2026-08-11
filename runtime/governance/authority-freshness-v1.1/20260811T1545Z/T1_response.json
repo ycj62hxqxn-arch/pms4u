@@ -1,0 +1,104 @@
+{
+  "detail": [
+    {
+      "input": {
+        "actor": "boundary-proof-runner",
+        "amount": 46500.0,
+        "authority_public_key_id": "gov_pk_23bc54912c1e",
+        "authority_signature": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+        "authority_token": "super-legacy-token",
+        "business_event_id": "BE-T1_LEGACY_TOKEN_ONLY",
+        "consequence_domain": "BOUNDARY_TEST",
+        "counterparty_id": "TEST-COUNTERPARTY",
+        "currency": "EUR",
+        "decision_reason_code": null,
+        "domain_object_id": "LEGACY-TOKEN-ONLY",
+        "entity_id": "LEGACY-TOKEN-ONLY",
+        "reason": "legacy token only",
+        "requested_transition": "VERIFIED",
+        "workflow_id": "WF-PMS4U-BOUNDARY-V1"
+      },
+      "loc": [
+        "body",
+        "request_id"
+      ],
+      "msg": "Field required",
+      "type": "missing"
+    },
+    {
+      "input": {
+        "actor": "boundary-proof-runner",
+        "amount": 46500.0,
+        "authority_public_key_id": "gov_pk_23bc54912c1e",
+        "authority_signature": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+        "authority_token": "super-legacy-token",
+        "business_event_id": "BE-T1_LEGACY_TOKEN_ONLY",
+        "consequence_domain": "BOUNDARY_TEST",
+        "counterparty_id": "TEST-COUNTERPARTY",
+        "currency": "EUR",
+        "decision_reason_code": null,
+        "domain_object_id": "LEGACY-TOKEN-ONLY",
+        "entity_id": "LEGACY-TOKEN-ONLY",
+        "reason": "legacy token only",
+        "requested_transition": "VERIFIED",
+        "workflow_id": "WF-PMS4U-BOUNDARY-V1"
+      },
+      "loc": [
+        "body",
+        "authority_nonce"
+      ],
+      "msg": "Field required",
+      "type": "missing"
+    },
+    {
+      "input": {
+        "actor": "boundary-proof-runner",
+        "amount": 46500.0,
+        "authority_public_key_id": "gov_pk_23bc54912c1e",
+        "authority_signature": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+        "authority_token": "super-legacy-token",
+        "business_event_id": "BE-T1_LEGACY_TOKEN_ONLY",
+        "consequence_domain": "BOUNDARY_TEST",
+        "counterparty_id": "TEST-COUNTERPARTY",
+        "currency": "EUR",
+        "decision_reason_code": null,
+        "domain_object_id": "LEGACY-TOKEN-ONLY",
+        "entity_id": "LEGACY-TOKEN-ONLY",
+        "reason": "legacy token only",
+        "requested_transition": "VERIFIED",
+        "workflow_id": "WF-PMS4U-BOUNDARY-V1"
+      },
+      "loc": [
+        "body",
+        "authority_issued_at"
+      ],
+      "msg": "Field required",
+      "type": "missing"
+    },
+    {
+      "input": {
+        "actor": "boundary-proof-runner",
+        "amount": 46500.0,
+        "authority_public_key_id": "gov_pk_23bc54912c1e",
+        "authority_signature": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+        "authority_token": "super-legacy-token",
+        "business_event_id": "BE-T1_LEGACY_TOKEN_ONLY",
+        "consequence_domain": "BOUNDARY_TEST",
+        "counterparty_id": "TEST-COUNTERPARTY",
+        "currency": "EUR",
+        "decision_reason_code": null,
+        "domain_object_id": "LEGACY-TOKEN-ONLY",
+        "entity_id": "LEGACY-TOKEN-ONLY",
+        "reason": "legacy token only",
+        "requested_transition": "VERIFIED",
+        "workflow_id": "WF-PMS4U-BOUNDARY-V1"
+      },
+      "loc": [
+        "body",
+        "authority_expires_at"
+      ],
+      "msg": "Field required",
+      "type": "missing"
+    }
+  ]
+}

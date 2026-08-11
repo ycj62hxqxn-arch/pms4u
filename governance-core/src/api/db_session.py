@@ -5,8 +5,12 @@ from contextlib import contextmanager
 from src.db.models import Base
 
 # Determine Database strategy (Operational/Projection DB)
-db_url = os.environ.get("DATABASE_URL", "postgresql://user:password@localhost:5432/governance_ledger")
-if "postgres" not in db_url:
+db_url = os.environ.get("DATABASE_URL")
+if not db_url:
+    db_url = "sqlite:///./governance.db"
+elif db_url.startswith("sqlite://"):
+    pass
+elif "postgres" not in db_url:
     db_url = "sqlite:///./governance.db" # Fallback to local file for dev if not set
 engine = create_engine(db_url, connect_args={"check_same_thread": False} if "sqlite" in db_url else {})
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)

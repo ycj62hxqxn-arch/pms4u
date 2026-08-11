@@ -1,0 +1,21 @@
+{
+  "actor": "boundary-proof-runner",
+  "amount": 46500.0,
+  "authority_expires_at": "2026-08-11T14:22:52Z",
+  "authority_issued_at": "2026-08-11T14:07:52Z",
+  "authority_nonce": "NONCE-T4-EXPIRED",
+  "authority_public_key_id": "gov_pk_23bc54912c1e",
+  "authority_signature": "fb8c439de0d43f0669659b468c60875b27506384cbbe68413252b44dceb0c3237a3781a50af39638191969640747994ff26a6b80ce4aeecff3ff920894a5eb0b",
+  "authority_token": null,
+  "business_event_id": "BE-REQ-T4-EXPIRED",
+  "consequence_domain": "BOUNDARY_TEST",
+  "counterparty_id": "TEST-COUNTERPARTY",
+  "currency": "EUR",
+  "decision_reason_code": null,
+  "domain_object_id": "FRESHNESS-REPLAY-001",
+  "entity_id": "FRESHNESS-REPLAY-001",
+  "reason": "expired authority",
+  "request_id": "REQ-T4-EXPIRED",
+  "requested_transition": "VERIFIED",
+  "workflow_id": "WF-PMS4U-BOUNDARY-V1"
+}

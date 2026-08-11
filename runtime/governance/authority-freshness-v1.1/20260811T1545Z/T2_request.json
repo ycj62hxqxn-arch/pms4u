@@ -1,0 +1,21 @@
+{
+  "actor": "boundary-proof-runner",
+  "amount": 46500.0,
+  "authority_expires_at": "2026-08-11T14:37:52Z",
+  "authority_issued_at": "2026-08-11T14:26:52Z",
+  "authority_nonce": "NONCE-T2-UNKNOWN",
+  "authority_public_key_id": "unknown_pk_123",
+  "authority_signature": "deadbeef",
+  "authority_token": null,
+  "business_event_id": "BE-REQ-T2-UNKNOWN",
+  "consequence_domain": "BOUNDARY_TEST",
+  "counterparty_id": "TEST-COUNTERPARTY",
+  "currency": "EUR",
+  "decision_reason_code": null,
+  "domain_object_id": "FRESHNESS-REPLAY-001",
+  "entity_id": "FRESHNESS-REPLAY-001",
+  "reason": "unknown signer",
+  "request_id": "REQ-T2-UNKNOWN",
+  "requested_transition": "VERIFIED",
+  "workflow_id": "WF-PMS4U-BOUNDARY-V1"
+}

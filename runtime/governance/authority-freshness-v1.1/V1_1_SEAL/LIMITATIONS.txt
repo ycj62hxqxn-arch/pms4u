@@ -1,0 +1,8 @@
+- bootstrap signing authority remains deterministic/hard-coded
+- signer registry remains in-memory/bootstrap
+- production key custody is not demonstrated
+- distributed/multi-node nonce coordination is not demonstrated
+- clock trust / trusted time source is not demonstrated
+- concurrent replay race resistance was not explicitly load-tested
+- key rotation/revocation persistence is not demonstrated
+- no production-readiness claim is made

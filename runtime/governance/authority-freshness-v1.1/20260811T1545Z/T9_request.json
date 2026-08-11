@@ -1,0 +1,21 @@
+{
+  "actor": "boundary-proof-runner",
+  "amount": 46500.0,
+  "authority_expires_at": "2026-08-11T14:37:52Z",
+  "authority_issued_at": "2026-08-11T14:26:52Z",
+  "authority_nonce": "NONCE-7A-EXACT",
+  "authority_public_key_id": "gov_pk_23bc54912c1e",
+  "authority_signature": "28873e6a9fffbf4298235976133c2afd4d1ea7230c36c6a9f6ad7c4ca53dfb25e82d184337174e370b6b443243abc9b0151e5025a0ba7358223fcf89b7d1f305",
+  "authority_token": null,
+  "business_event_id": "BE-REQ-T9-DIFF-REQUEST",
+  "consequence_domain": "BOUNDARY_TEST",
+  "counterparty_id": "TEST-COUNTERPARTY",
+  "currency": "EUR",
+  "decision_reason_code": null,
+  "domain_object_id": "FRESHNESS-REPLAY-001",
+  "entity_id": "FRESHNESS-REPLAY-001",
+  "reason": "same nonce different request id",
+  "request_id": "REQ-T9-DIFF-REQUEST",
+  "requested_transition": "VERIFIED",
+  "workflow_id": "WF-PMS4U-BOUNDARY-V1"
+}

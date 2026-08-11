@@ -1,0 +1,10 @@
+{
+  "approved": true,
+  "authority_signature": "fba933d8939fedc7c2a1c48f56f4702e0f2ebec08470461b60999c68c0acc66d26b8849460e76ac65c2942f5476c7c17f19979989469111ae8c3ee013cbd4902",
+  "correlation_id": "TRACE-582E868C",
+  "event_hash": "5dd17a478154c0c8b75ca5b08db16126ca06a9eb4ac0c4a5de71d0ba775512ef",
+  "evidence_id": "EVID-F9FA3D",
+  "projection_version": 3,
+  "timestamp": "2026-08-11T14:27:52.402942Z",
+  "transition": "PAYMENT_CONFIRMED"
+}
