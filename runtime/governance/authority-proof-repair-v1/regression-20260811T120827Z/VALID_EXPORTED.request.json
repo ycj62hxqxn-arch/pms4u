@@ -1,0 +1,13 @@
+{
+  "entity_id": "AUTH-REPAIR-ENTITY",
+  "requested_transition": "EXPORTED",
+  "actor": "authority-regression-runner",
+  "reason": "VALID_EXPORTED",
+  "consequence_domain": "BOUNDARY_TEST",
+  "business_event_id": "BE-VALID_EXPORTED",
+  "workflow_id": "WF-AUTHORITY-REPAIR-V1",
+  "domain_object_id": "AUTH-REPAIR-ENTITY",
+  "authority_token": "super-this-must-have-zero-effect",
+  "authority_public_key_id": "gov_pk_23bc54912c1e",
+  "authority_signature": "68fe3e4c38f1abd9c96222a9d2894a9a631782bdf3f4df6520cbf8b6e3740763524dbf0e114b065c859875caa1b8c1f9d88b186e82cfd284ae5b5d922171510f"
+}

@@ -1,0 +1,13 @@
+{
+  "entity_id": "AUTH-REPAIR-ENTITY",
+  "requested_transition": "COMPLIANCE_PENDING",
+  "actor": "authority-regression-runner",
+  "reason": "S2",
+  "consequence_domain": "BOUNDARY_TEST",
+  "business_event_id": "BE-S2",
+  "workflow_id": "WF-AUTHORITY-REPAIR-V1",
+  "domain_object_id": "AUTH-REPAIR-ENTITY",
+  "authority_token": "super-this-must-have-zero-effect",
+  "authority_public_key_id": "gov_pk_23bc54912c1e",
+  "authority_signature": "31825b8428f886a5c41b2edfc65eeaf57e5654d76f5c610f6a823b1ede379ff92191c8eb817332a7d8f657b5d4037da26933ccf2eddf6433a1d6801346d18700"
+}

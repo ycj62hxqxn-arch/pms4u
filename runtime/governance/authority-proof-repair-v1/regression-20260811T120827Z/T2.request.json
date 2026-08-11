@@ -1,0 +1,9 @@
+{
+  "entity_id": "UNKNOWN-SIGNER-TEST",
+  "requested_transition": "VERIFIED",
+  "actor": "authority-regression-runner",
+  "authority_public_key_id": "gov_pk_does_not_exist",
+  "authority_signature": "00",
+  "reason": "unknown signer",
+  "consequence_domain": "BOUNDARY_TEST"
+}

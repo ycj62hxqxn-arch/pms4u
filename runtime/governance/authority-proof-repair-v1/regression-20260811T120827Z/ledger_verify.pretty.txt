@@ -1,0 +1,8 @@
+{
+    "status": "CONSTITUTIONALLY_VALID",
+    "events_verified": 8,
+    "broken_links": 0,
+    "invalid_signatures": 0,
+    "first_event_id": "03799c19-e5bd-43c2-ac71-02eb3f0d7cba",
+    "last_event_id": "4dcdfaf4-77bb-4a63-81e1-31281897be76"
+}

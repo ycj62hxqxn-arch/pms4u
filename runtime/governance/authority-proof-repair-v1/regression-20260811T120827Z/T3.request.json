@@ -1,0 +1,9 @@
+{
+  "entity_id": "BAD-SIGNATURE-TEST",
+  "requested_transition": "VERIFIED",
+  "actor": "authority-regression-runner",
+  "authority_public_key_id": "gov_pk_23bc54912c1e",
+  "authority_signature": "00",
+  "reason": "bad signature",
+  "consequence_domain": "BOUNDARY_TEST"
+}

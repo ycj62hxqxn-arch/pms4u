@@ -1,0 +1,194 @@
+diff --git a/governance-core/src/api/crypto_verification.py b/governance-core/src/api/crypto_verification.py
+index 27c598c..1e8aacb 100644
+--- a/governance-core/src/api/crypto_verification.py
++++ b/governance-core/src/api/crypto_verification.py
+@@ -15,4 +15,17 @@ class VerifierAdapter:
+         """Alias used by IntegrityValidator during replay."""
+         return self._core.verify_runtime_signature(message, signature_hex)
+ 
++    def verify_authority_signature(
++        self,
++        public_key_id: str,
++        message: str,
++        signature_hex: str,
++    ) -> bool:
++        """Verify a detached signature against a registered authority."""
++        return self._core.verify_authority_signature(
++            public_key_id,
++            message,
++            signature_hex,
++        )
++
+ verifier = VerifierAdapter()
+diff --git a/governance-core/src/api/main.py b/governance-core/src/api/main.py
+index 547c2c2..051ef36 100644
+--- a/governance-core/src/api/main.py
++++ b/governance-core/src/api/main.py
+@@ -15,6 +15,7 @@ from src.api.websocket_bus import bus
+ from governance_sdk.ui_contracts import GovernanceEventUI, ExecutionTraceViewerProps, ConstitutionalEventBusMessage
+ 
+ from src.api.crypto_verification import verifier
++from src.crypto.signer_registry import registry
+ from src.runtime.replay_engine import ReplayEngine
+ from src.runtime.projection_rebuilder import ProjectionRebuilder
+ from pydantic import BaseModel
+@@ -194,7 +195,9 @@ class ExecutionRequestSchema(BaseModel):
+     entity_id: str
+     requested_transition: HuntState
+     actor: str
+-    authority_token: str
++    authority_token: Optional[str] = None
++    authority_public_key_id: str
++    authority_signature: str
+     reason: str
+     business_event_id: Optional[str] = None
+     workflow_id: Optional[str] = None
+@@ -206,7 +209,17 @@ class ExecutionRequestSchema(BaseModel):
+     decision_reason_code: Optional[str] = None
+ 
+ 
+-def _authoritative_previous_hash(entity_id: str, ledger_path: str = "authoritative_ledger.jsonl") -> str:
++AUTHORITATIVE_LEDGER_PATH = os.environ.get(
++    "AUTHORITATIVE_LEDGER_PATH",
++    "authoritative_ledger.jsonl",
++)
++
++
++def _authoritative_previous_hash(
++    entity_id: str,
++    ledger_path: str | None = None,
++) -> str:
++    ledger_path = ledger_path or AUTHORITATIVE_LEDGER_PATH
+     if not os.path.exists(ledger_path):
+         return "GENESIS"
+ 
+@@ -289,7 +302,12 @@ def _append_authoritative_receipt(
+         "signature": signature,
+     }
+ 
+-    with open("authoritative_ledger.jsonl", "a") as f:
++    ledger_path = AUTHORITATIVE_LEDGER_PATH
++    ledger_parent = os.path.dirname(ledger_path)
++    if ledger_parent:
++        os.makedirs(ledger_parent, exist_ok=True)
++
++    with open(ledger_path, "a") as f:
+         f.write(json.dumps(entry) + "\n")
+ 
+     return entry
+@@ -298,7 +316,105 @@ def _append_authoritative_receipt(
+ def process_execution_request(req: ExecutionRequestSchema, request: Request, db: Session = Depends(get_db)):
+     correlation_id = getattr(request.state, "correlation_id", "TRACE-INTERNAL")
+ 
+-    authority_level = "Level_2" if req.authority_token.startswith("super") else "Level_1"
++    # Resolve the target transition before authority standing.
++    try:
++        authority_target = HuntState(req.requested_transition)
++    except ValueError:
++        authority_target = None
++
++    # Canonical signed authority statement.
++    #
++    # The caller signs exactly this deterministic payload. A textual token
++    # cannot establish authority and is retained only for compatibility.
++    authority_message = json.dumps(
++        {
++            "entity_id": req.entity_id,
++            "requested_transition": (
++                authority_target.value
++                if authority_target is not None
++                else str(req.requested_transition)
++            ),
++            "actor": req.actor,
++            "reason": req.reason,
++            "consequence_domain": req.consequence_domain,
++            "business_event_id": req.business_event_id,
++            "workflow_id": req.workflow_id,
++            "domain_object_id": req.domain_object_id,
++        },
++        sort_keys=True,
++        separators=(",", ":"),
++    )
++
++    signer = registry.get_signer(req.authority_public_key_id)
++
++    authority_signature_valid = verifier.verify_authority_signature(
++        req.authority_public_key_id,
++        authority_message,
++        req.authority_signature,
++    )
++
++    authority_scope_valid = (
++        authority_target is not None
++        and registry.is_authorized(
++            req.authority_public_key_id,
++            req.consequence_domain or "*",
++            authority_target.value,
++        )
++    )
++
++    if not signer or not signer.active:
++        authority_level = "UNVERIFIED"
++    elif not authority_signature_valid:
++        authority_level = "UNVERIFIED"
++    elif not authority_scope_valid:
++        authority_level = "UNAUTHORIZED_SCOPE"
++    else:
++        matching_levels = [
++            scope.level
++            for scope in signer.scopes
++            if (
++                scope.domain in {"*", req.consequence_domain or "*"}
++                and (
++                    "*" in scope.allowed_transitions
++                    or authority_target.value in scope.allowed_transitions
++                )
++            )
++        ]
++
++        # Normalize the existing bootstrap SUPER_ADMIN authority into
++        # the execution policy's Level_2 model.
++        authority_level = (
++            "Level_2"
++            if "SUPER_ADMIN" in matching_levels or "Level_2" in matching_levels
++            else "Level_1"
++        )
++
++    # Authority proof is mandatory before any consequential transition.
++    if authority_level in {"UNVERIFIED", "UNAUTHORIZED_SCOPE"}:
++        _append_authoritative_receipt(
++            correlation_id=correlation_id,
++            entity_id=req.entity_id,
++            from_state="UNKNOWN",
++            to_state=str(req.requested_transition),
++            actor_id=req.actor,
++            authority_level=authority_level,
++            authority_scope=req.consequence_domain or "UNSPECIFIED",
++            verdict="DENY",
++            mutation_state="FROZEN",
++            reason="Cryptographic authority standing could not be established.",
++            reason_code="AUTHORITY_PROOF_REJECTED",
++            business_event_id=req.business_event_id,
++            workflow_id=req.workflow_id,
++            domain_object_id=req.domain_object_id,
++            amount=req.amount,
++            currency=req.currency,
++            counterparty_id=req.counterparty_id,
++            consequence_domain=req.consequence_domain,
++        )
++        raise HTTPException(
++            status_code=403,
++            detail="AUTHORITY_PROOF_REJECTED",
++        )
+ 
+     # 1. Fetch current state from Projection
+     projection = db.execute(
+@@ -639,7 +755,7 @@ def verify_full_ledger():
+     Returns CONSTITUTIONALLY_VALID or TAMPERED.
+     """
+     import json, os
+-    ledger_path = "authoritative_ledger.jsonl"
++    ledger_path = AUTHORITATIVE_LEDGER_PATH
+ 
+     if not os.path.exists(ledger_path):
+         return LedgerVerificationResult(

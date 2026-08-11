@@ -1,0 +1,7 @@
+{
+    "status": "SYNCED",
+    "entity_id": "AUTH-REPAIR-ENTITY",
+    "projection_state": "EXPORTED",
+    "replayed_state": "EXPORTED",
+    "integrity_verified": true
+}

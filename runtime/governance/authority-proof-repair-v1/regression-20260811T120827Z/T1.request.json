@@ -1,0 +1,8 @@
+{
+  "entity_id": "SUPER-ONLY-TEST",
+  "requested_transition": "VERIFIED",
+  "actor": "authority-regression-runner",
+  "authority_token": "super-this-is-not-a-real-authority",
+  "reason": "old prefix bypass",
+  "consequence_domain": "BOUNDARY_TEST"
+}
