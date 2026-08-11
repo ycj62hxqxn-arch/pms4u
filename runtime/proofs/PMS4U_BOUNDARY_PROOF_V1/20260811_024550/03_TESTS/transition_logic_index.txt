@@ -1,0 +1,42 @@
+29:from governance_sdk.states import HuntState, ALLOWED_TRANSITIONS
+34:# Mirrors governance-transition-policy.yaml authority_scopes
+36:    HuntState.EXPORT_APPROVED: {
+37:        "min_level": "Level_2",
+38:        "error": "EXPORT_APPROVED requires Level_2 authority. Provide an authority_token prefixed with 'super'."
+118:            event_name=ev.next_state, # Simplified mapping for visualization
+119:            previous_state=ev.previous_state,
+120:            next_state=ev.next_state,
+124:            transition_id=ev.transition_id,
+151:            event_name=ev.next_state,
+152:            previous_state=ev.previous_state,
+153:            next_state=ev.next_state,
+157:            transition_id=ev.transition_id,
+177:        event_name=ev.next_state,
+178:        previous_state=ev.previous_state,
+179:        next_state=ev.next_state,
+183:        transition_id=ev.transition_id,
+195:    requested_transition: HuntState
+197:    authority_token: str
+244:    transition_id: Optional[str] = None,
+270:        "transition_id": transition_id or f"TRX-{uuid.uuid4().hex[:6].upper()}",
+301:    authority_level = "Level_2" if req.authority_token.startswith("super") else "Level_1"
+308:    current_state = projection.current_state if projection else HuntState.INTAKE.value
+310:    # 2. Check Formal DAG
+312:        current_enum = HuntState(current_state)
+317:        next_enum = HuntState(req.requested_transition)
+323:            to_state=str(req.requested_transition),
+341:    if current_enum and next_enum not in ALLOWED_TRANSITIONS.get(current_enum, []):
+346:            to_state=req.requested_transition,
+352:            reason="Illegal state jump rejected by constitutional transition graph.",
+371:            to_state=req.requested_transition,
+395:        "previous_state": current_state,
+396:        "next_state": req.requested_transition,
+400:        "transition_id": f"TRX-{uuid.uuid4().hex[:6].upper()}"
+409:        transition_id=event_record.transition_id,
+413:        to_state=req.requested_transition,
+436:        transition=req.requested_transition,
+510:    replayed_state = latest_event.next_state if latest_event else "NOT_FOUND"
+515:        and projection.current_state == latest_event.next_state
+518:        and projection.last_transition_id == latest_event.transition_id
+728:            <td><span style='color:#d4af37'>{ev.previous_state}</span> → <span style='color:#00fa9a'>{ev.next_state}</span></td>
+754:            <th>#</th><th>TRANSITION</th><th>ACTOR</th><th>AUTHORITY</th>

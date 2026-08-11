@@ -1,0 +1,3 @@
+total 0
+drwxr-xr-x  2 alaaatia  staff    64B Aug 11 02:45 .
+drwxr-xr-x  9 alaaatia  staff   288B Aug 11 02:45 ..

@@ -1,0 +1,6 @@
+OK   fastapi
+OK   uvicorn
+OK   sqlalchemy
+OK   pydantic
+OK   nacl
+OK   governance_sdk

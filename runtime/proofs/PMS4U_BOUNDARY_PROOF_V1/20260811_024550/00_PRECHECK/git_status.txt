@@ -1,0 +1,31 @@
+ M .gitignore
+ M app/agent/inbound/page.tsx
+ M app/api/yai-studio/image-generator/assets/route.ts
+ M app/api/yai-studio/video-maker/render/route.ts
+ M app/api/yai/route.ts
+ M app/components/governance/AuthorityContextViewer.tsx
+ M eslint.config.mjs
+ M lib/evidence.ts
+ M lib/security/rate-limit.ts
+ M package-lock.json
+ M package.json
+ M public/linkedin/runtime-governance-series/SOCIALMEDIA_APP/app/api/auth/register/route.ts
+ M public/linkedin/runtime-governance-series/SOCIALMEDIA_APP/app/api/auth/verify-email/route.ts
+ M public/linkedin/runtime-governance-series/SOCIALMEDIA_APP/app/login/page.tsx
+ M public/linkedin/runtime-governance-series/SOCIALMEDIA_APP/app/signup/page.tsx
+ M public/linkedin/runtime-governance-series/SOCIALMEDIA_APP/lib/auth.ts
+ M public/linkedin/runtime-governance-series/SOCIALMEDIA_APP/lib/mailer.ts
+ M public/webchat-widget.js
+ M tsconfig.json
+?? app/agent/inbound/page.tsx.before-auth-fix
+?? app/allaatia/alaa.html
+?? app/api/yai-studio/image-generator/assets/route.ts.before-execution-gate
+?? app/api/yai-studio/image-generator/assets/route.ts.pre-governance
+?? app/bpbsolutionsltd/yai-studio/image-generator/ImageGeneratorClient.tsx.pre-governance
+?? deployment-notes.txt
+?? git_graph.txt
+?? git_history_full.txt
+?? lib/governance/
+?? policies/
+?? repository_tree.txt
+?? runtime/

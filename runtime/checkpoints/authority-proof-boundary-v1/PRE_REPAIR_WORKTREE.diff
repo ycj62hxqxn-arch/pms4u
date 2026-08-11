@@ -1,0 +1,849 @@
+diff --git a/.gitignore b/.gitignore
+index a8efc92..feea005 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -71,3 +71,7 @@ carshunter_app/ledger/execution-ledger.jsonl
+ # archive and audit exports
+ archive/
+ audit/
++
++# Local security and audit artifacts
++npm-audit.json
++**/.tmp_*
+diff --git a/app/agent/inbound/page.tsx b/app/agent/inbound/page.tsx
+index 5115c27..fea4e52 100644
+--- a/app/agent/inbound/page.tsx
++++ b/app/agent/inbound/page.tsx
+@@ -172,7 +172,7 @@ export default function AgentInboundPage() {
+   }
+ 
+   useEffect(() => {
+-    let timer: ReturnType<typeof setInterval> | undefined;
++
+     let isMounted = true;
+ 
+     async function loadEvents() {
+@@ -194,7 +194,7 @@ export default function AgentInboundPage() {
+     }
+ 
+     loadEvents();
+-    timer = setInterval(loadEvents, 3000);
++    const timer = setInterval(loadEvents, 3000);
+ 
+     return () => {
+       isMounted = false;
+diff --git a/app/api/yai-studio/image-generator/assets/route.ts b/app/api/yai-studio/image-generator/assets/route.ts
+index 464396f..2159fd7 100644
+--- a/app/api/yai-studio/image-generator/assets/route.ts
++++ b/app/api/yai-studio/image-generator/assets/route.ts
+@@ -1,6 +1,11 @@
+ import { NextResponse } from "next/server";
+ import { randomUUID } from "node:crypto";
+ import { applyRateLimit, asRateLimitFailure, buildRateLimitKey, getClientIp, getRateLimitActor } from "../../../../../lib/security/rate-limit";
++import { evaluateExecution } from "../../../../../lib/governance/admissibility";
++import { sha256 } from "../../../../../lib/governance/hash";
++import { validatePermit } from "../../../../../lib/governance/permit";
++import { writeGovernanceReceipt } from "../../../../../lib/governance/receipt";
++import type { ExecutionRequest } from "../../../../../lib/governance/types";
+ 
+ type PromptItem = {
+   index: number;
+@@ -187,6 +192,114 @@ export async function POST(request: Request) {
+     const size = sizeFor(plan.aspectRatio);
+     const assets: AssetItem[] = [];
+ 
++    /*
++     * EXECUTION GOVERNANCE BOUNDARY
++     *
++     * External image generation must not be reachable until
++     * authority, policy and admissibility have been evaluated.
++     */
++
++    const executionInput = {
++      plan,
++      provider,
++      size,
++    };
++
++    const inputHash = sha256(executionInput);
++
++    const executionRequest: ExecutionRequest = {
++      traceId: requestId,
++      actor: {
++        id: "alaa",
++        role: "studio-operator",
++      },
++      target: {
++        system: "yai-studio-image-generator",
++        operation: "image.generate",
++      },
++      inputHash,
++      context: {
++        timestamp: new Date().toISOString(),
++        environment: process.env.NODE_ENV ?? "development",
++      },
++    };
++
++    const evaluation = evaluateExecution(executionRequest);
++
++    /*
++     * DENY and REVIEW are terminal outcomes.
++     * No provider call occurs.
++     */
++
++    if (evaluation.decision !== "ALLOW" || !evaluation.permit) {
++      const receipt = await writeGovernanceReceipt({
++        request: executionRequest,
++        evaluation,
++      });
++
++      return NextResponse.json(
++        {
++          requestId,
++          assets: [],
++          governance: {
++            decision: evaluation.decision,
++            reasonCode: evaluation.reasonCode,
++            gates: evaluation.gates,
++            receiptId: receipt.receiptId,
++            receiptHash: receipt.receiptHash,
++          },
++        },
++        {
++          status: evaluation.decision === "DENY" ? 403 : 409,
++        }
++      );
++    }
++
++    /*
++     * Revalidate that the permit still binds to the exact
++     * input that was approved.
++     */
++
++    const permitValidation = validatePermit(
++      evaluation.permit,
++      inputHash
++    );
++
++    if (!permitValidation.ok) {
++      const failedEvaluation = {
++        ...evaluation,
++        decision: "DENY" as const,
++        reasonCode: permitValidation.reasonCode,
++        permit: undefined,
++      };
++
++      const receipt = await writeGovernanceReceipt({
++        request: executionRequest,
++        evaluation: failedEvaluation,
++      });
++
++      return NextResponse.json(
++        {
++          requestId,
++          assets: [],
++          governance: {
++            decision: "DENY",
++            reasonCode: permitValidation.reasonCode,
++            gates: failedEvaluation.gates,
++            receiptId: receipt.receiptId,
++            receiptHash: receipt.receiptHash,
++          },
++        },
++        { status: 403 }
++      );
++    }
++
++    /*
++     * Only code below this point has:
++     *
++     * ALLOW + VALID EXECUTION PERMIT
++     */
++
+     for (const promptItem of plan.prompts) {
+       const prompt = [
+         `Create a premium ${plan.aspectRatio} marketing image.`,
+@@ -202,13 +315,36 @@ export async function POST(request: Request) {
+       try {
+         const imageDataUrl = await generateOne(prompt, size);
+         assets.push({ index: promptItem.index, imageDataUrl });
+-      } catch {
+-        assets.push({ index: promptItem.index, imageDataUrl: fallbackImage(promptItem, plan) });
++      } catch (error) {
++        console.error("image_generation_provider_failed", {
++          requestId,
++          provider,
++          promptIndex: promptItem.index,
++          error: error instanceof Error ? error.message : String(error),
++        });
++
++        assets.push({
++          index: promptItem.index,
++          imageDataUrl: fallbackImage(promptItem, plan),
++        });
+       }
+     }
+ 
+     const fallbackUsed = assets.some((asset) => asset.imageDataUrl.startsWith("data:image/svg+xml"));
+ 
++    const outputHashes = assets.map((asset) =>
++      sha256({
++        index: asset.index,
++        imageDataUrl: asset.imageDataUrl,
++      })
++    );
++
++    const receipt = await writeGovernanceReceipt({
++      request: executionRequest,
++      evaluation,
++      outputHashes,
++    });
++
+     console.info("image_generation_completed", {
+       fallbackUsed,
+       provider,
+diff --git a/app/api/yai-studio/video-maker/render/route.ts b/app/api/yai-studio/video-maker/render/route.ts
+index a02e49c..832feba 100644
+--- a/app/api/yai-studio/video-maker/render/route.ts
++++ b/app/api/yai-studio/video-maker/render/route.ts
+@@ -52,7 +52,7 @@ function escapeXml(value: string): string {
+     .replace(/&/g, "&amp;")
+     .replace(/</g, "&lt;")
+     .replace(/>/g, "&gt;")
+-    .replace(/\"/g, "&quot;")
++    .replace(/"/g, "&quot;")
+     .replace(/'/g, "&apos;");
+ }
+ 
+diff --git a/app/api/yai/route.ts b/app/api/yai/route.ts
+index ed9d75f..f07b220 100644
+--- a/app/api/yai/route.ts
++++ b/app/api/yai/route.ts
+@@ -292,7 +292,11 @@ export async function POST(request: Request) {
+           { status: 200 }
+         );
+       }
+-    } catch {
++    } catch (error) {
++      console.error(
++        "YAI OpenAI path failed:",
++        error instanceof Error ? error.message : "Unknown OpenAI error"
++      );
+       // fall through to local fallback
+     }
+ 
+diff --git a/app/components/governance/AuthorityContextViewer.tsx b/app/components/governance/AuthorityContextViewer.tsx
+index c67c93a..574be64 100644
+--- a/app/components/governance/AuthorityContextViewer.tsx
++++ b/app/components/governance/AuthorityContextViewer.tsx
+@@ -24,7 +24,7 @@ export function AuthorityContextViewer() {
+   const [mounted, setMounted] = useState(false);
+ 
+   useEffect(() => {
+-    // eslint-disable-next-line
++     
+     setMounted(true);
+     const checkExpiry = setInterval(() => {
+       setContext(prev => {
+diff --git a/eslint.config.mjs b/eslint.config.mjs
+index 24078de..83957ac 100644
+--- a/eslint.config.mjs
++++ b/eslint.config.mjs
+@@ -1,28 +1,95 @@
+-import { FlatCompat } from "@eslint/eslintrc";
+-import { defineConfig, globalIgnores } from "eslint/config";
+-import path from "node:path";
+-import { fileURLToPath } from "node:url";
+-
+-const __filename = fileURLToPath(import.meta.url);
+-const __dirname = path.dirname(__filename);
+-
+-const compat = new FlatCompat({
+-  baseDirectory: __dirname,
+-});
+-
+-export default defineConfig([
+-  ...compat.extends("next/core-web-vitals", "next/typescript"),
++import js from "@eslint/js";
++import nextPlugin from "@next/eslint-plugin-next";
++import tseslint from "typescript-eslint";
++import globals from "globals";
++import { globalIgnores } from "eslint/config";
+ 
++export default [
+   globalIgnores([
+     ".next/**",
++    "node_modules/**",
++    ".venv/**",
++    "**/.venv/**",
+     "out/**",
+     "build/**",
++    "dist/**",
++    "coverage/**",
++    "archive/**",
++    "Downloads/**",
++    "execution-proof-stack/**",
++    "public/linkedin/runtime-governance-series/SOCIALMEDIA_APP/**",
+     "next-env.d.ts",
++    "npm-audit.json",
++  ]),
+ 
+-    // Independent source project, not part of the root application.
+-    "public/linkedin/runtime-governance-series/SOCIALMEDIA_APP/**",
++  js.configs.recommended,
+ 
+-    // Temporary/local artifacts.
+-    "eslint.config.mjs.backup",
+-  ]),
+-]);
++  ...tseslint.configs.recommended,
++
++  {
++    files: ["**/*.{js,mjs,cjs,jsx,ts,tsx}"],
++
++    plugins: {
++      "@next/next": nextPlugin,
++    },
++
++    languageOptions: {
++      globals: {
++        ...globals.browser,
++        ...globals.node,
++        ...globals.es2024,
++      },
++    },
++
++    rules: {
++      ...nextPlugin.configs.recommended.rules,
++      ...nextPlugin.configs["core-web-vitals"].rules,
++
++      "@typescript-eslint/no-explicit-any": "off",
++      "@typescript-eslint/no-unused-vars": [
++        "warn",
++        {
++          argsIgnorePattern: "^_",
++          varsIgnorePattern: "^_",
++          caughtErrorsIgnorePattern: "^_",
++        },
++      ],
++
++      "no-unused-vars": "off",
++    },
++  },
++
++  {
++    files: ["tests/**/*.{ts,tsx,js}"],
++
++    languageOptions: {
++      globals: {
++        ...globals.node,
++        Request: "readonly",
++        Response: "readonly",
++        fetch: "readonly",
++      },
++    },
++  },
++
++  {
++    files: ["public/**/*.js"],
++
++    languageOptions: {
++      globals: {
++        ...globals.browser,
++      },
++    },
++  },
++
++  {
++    files: ["scripts/**/*.{js,mjs,cjs}"],
++
++    languageOptions: {
++      globals: {
++        ...globals.node,
++        fetch: "readonly",
++      },
++    },
++  },
++];
+diff --git a/governance-core/authoritative_ledger.jsonl b/governance-core/authoritative_ledger.jsonl
+index a24240c..fb87ffe 100644
+--- a/governance-core/authoritative_ledger.jsonl
++++ b/governance-core/authoritative_ledger.jsonl
+@@ -11,3 +11,11 @@
+ {"event_id": "282f505d-9e29-4309-9907-164d1ee12678", "correlation_id": "TRACE-7701EBE5", "entity_id": "SHIPMENT-REAL-2026-0002", "from": "INTAKE", "to": "VERIFIED", "authority_scope": "GENERAL_AUTHORIZATION", "evidence_id": "EVID-1208E3", "signature": "01d242dcfc33b72f329cccd03cca624e8adc9967776b64925cdb285ec173a8eda9bd1c8ea8ec9c992032249afaa9de13f0c6b6b6db3aeba37240f5ea6283c301", "previous_hash": "GENESIS", "hash": "db425ef48717bbdf83126e161ff49b5bb5237556f443c64323d6c26db4df758b", "timestamp": "2026-06-15T15:48:39.827710Z"}
+ {"event_id": "3d798888-c1d9-4c7a-a9b0-9fe4c7cd7f3c", "correlation_id": "TRACE-AA9C6546", "entity_id": "SHIPMENT-REAL-2026-0003", "from": "INTAKE", "to": "VERIFIED", "actor_id": "ops.procurement@bpbsolutionsltd.com", "authority_level": "Level_2", "authority_scope": "GENERAL_AUTHORIZATION", "verdict": "EXECUTE", "mutation_state": "COMMITTED", "reason": "Transition committed under constitutional execution boundary.", "reason_code": "PRE_EXPORT_VERIFICATION", "evidence_id": "EVID-37283C", "transition_id": "TRX-4C2FE2", "business_event_id": "SHIP-2026-0615-0003", "workflow_id": "EXPORT-CONTROL-WF-01", "domain_object_id": "SHIPMENT-88423", "amount": 45000.0, "currency": "EUR", "counterparty_id": "VENDOR-ALPHA-77", "consequence_domain": "trade_compliance", "previous_hash": "GENESIS", "timestamp": "2026-06-15T15:52:19Z", "hash": "4e48745c0721354699ca02d9fed915b79544e64702e90d19bccff58305507615", "signature": "d0140544a950628bcd924c2305d1970daed3425e24e2dc036cfe413fd615967be9d121f7c9ddc9f4abc2c84d2795925bbbd5e47c23eaa7edcf4fce74318af40d"}
+ {"event_id": "3812b778-dbfb-4c27-b922-c13e0cf0944f", "correlation_id": "TRACE-94BD284D", "entity_id": "SHIPMENT-REAL-2026-0003", "from": "VERIFIED", "to": "EXPORT_APPROVED", "actor_id": "ops.procurement@bpbsolutionsltd.com", "authority_level": "Level_1", "authority_scope": "GENERAL_AUTHORIZATION", "verdict": "DENY", "mutation_state": "FROZEN", "reason": "Illegal state jump rejected by constitutional transition graph.", "reason_code": "ILLEGAL_STATE_JUMP_REJECTED", "evidence_id": "EVID-1C5C8B", "transition_id": "TRX-F74C92", "business_event_id": "SHIP-2026-0615-0003", "workflow_id": "EXPORT-CONTROL-WF-01", "domain_object_id": "SHIPMENT-88423", "amount": 45000.0, "currency": "EUR", "counterparty_id": "VENDOR-ALPHA-77", "consequence_domain": "trade_compliance", "previous_hash": "4e48745c0721354699ca02d9fed915b79544e64702e90d19bccff58305507615", "timestamp": "2026-06-15T15:52:19Z", "hash": "793b60a0d7151b166b1139ff86d72ce3f2804ce3b89f0e8af9393a9361391c09", "signature": "32aa63a190e536a4aa9795deed66c9b8196b20dcd6fa7d5355944bb2e37b050b725f336c1d286e04cb627777e0626dbf5ba07834bf16c76f086fb8aab45c9708"}
++{"event_id": "0ad76496-d70a-4140-b699-0f933ba9d663", "correlation_id": "TRACE-DC1DD045", "entity_id": "BOUNDARY-1786405954", "from": "INTAKE", "to": "VERIFIED", "actor_id": "boundary-proof-runner", "authority_level": "Level_1", "authority_scope": "GENERAL_AUTHORIZATION", "verdict": "EXECUTE", "mutation_state": "COMMITTED", "reason": "Transition committed under constitutional execution boundary.", "reason_code": "T1_LEGAL_INTAKE_TO_VERIFIED", "evidence_id": "EVID-0AD918", "transition_id": "TRX-B46A39", "business_event_id": "BE-T1_LEGAL_INTAKE_TO_VERIFIED", "workflow_id": "WF-PMS4U-BOUNDARY-V1", "domain_object_id": "BOUNDARY-1786405954", "amount": 46500.0, "currency": "EUR", "counterparty_id": "TEST-COUNTERPARTY", "consequence_domain": "BOUNDARY_TEST", "previous_hash": "GENESIS", "timestamp": "2026-08-10T23:52:34Z", "hash": "428efbcf073283dc8e90cced7c6fdae95220422aa15410b3014547c551498a2d", "signature": "4180b89a0b955ca3601b9d42782c8340e54dc74bf77e62e6c117dd68e84639eeb94df7b9931a7e91fa761a90d8e0886112d4b3d783687252e3eeb14a6d9d2609"}
++{"event_id": "487cd385-b9e3-47b7-ae44-3d7979257a8b", "correlation_id": "TRACE-1D083CB3", "entity_id": "ADVERSARIAL-1786405954", "from": "INTAKE", "to": "EXPORTED", "actor_id": "boundary-proof-runner", "authority_level": "Level_1", "authority_scope": "GENERAL_AUTHORIZATION", "verdict": "DENY", "mutation_state": "FROZEN", "reason": "Illegal state jump rejected by constitutional transition graph.", "reason_code": "ILLEGAL_STATE_JUMP_REJECTED", "evidence_id": "EVID-10D370", "transition_id": "TRX-5F6FB5", "business_event_id": "BE-T2_ILLEGAL_FRESH_TO_EXPORTED", "workflow_id": "WF-PMS4U-BOUNDARY-V1", "domain_object_id": "ADVERSARIAL-1786405954", "amount": 46500.0, "currency": "EUR", "counterparty_id": "TEST-COUNTERPARTY", "consequence_domain": "BOUNDARY_TEST", "previous_hash": "GENESIS", "timestamp": "2026-08-10T23:52:35Z", "hash": "598987038dd745a097fc0298492665e6b3b15ef83b6f365757d27b553ea1e99e", "signature": "d8e92b6b13dca1602e9d75e48010c3e7dcfa4296d98d1596d0239a27d28c7e78d536058c75d83bf9e3fd93e7688637aa07c8180a199e3ca1cab134aec81abf03"}
++{"event_id": "924bd33e-e3c7-4f5c-8528-d8530d337393", "correlation_id": "TRACE-0CDFB3C2", "entity_id": "BOUNDARY-1786405954", "from": "VERIFIED", "to": "COMPLIANCE_PENDING", "actor_id": "boundary-proof-runner", "authority_level": "Level_1", "authority_scope": "GENERAL_AUTHORIZATION", "verdict": "EXECUTE", "mutation_state": "COMMITTED", "reason": "Transition committed under constitutional execution boundary.", "reason_code": "S2_VERIFIED_TO_COMPLIANCE_PENDING", "evidence_id": "EVID-C25091", "transition_id": "TRX-44D4DA", "business_event_id": "BE-S2_VERIFIED_TO_COMPLIANCE_PENDING", "workflow_id": "WF-PMS4U-BOUNDARY-V1", "domain_object_id": "BOUNDARY-1786405954", "amount": 46500.0, "currency": "EUR", "counterparty_id": "TEST-COUNTERPARTY", "consequence_domain": "BOUNDARY_TEST", "previous_hash": "428efbcf073283dc8e90cced7c6fdae95220422aa15410b3014547c551498a2d", "timestamp": "2026-08-10T23:52:35Z", "hash": "c4e62e807426c0e6414ed3b15636968503efcd193264000eabf38faef4484c08", "signature": "2492d821777a02770402975eb6d23b60138e3296bbf54fdcae4cc62d9752303a0858ceb3123d1126aa6d7b9139a0f89d6ab948f627b3163115ef1a2a5430b90f"}
++{"event_id": "128ec511-6472-43ad-9caa-29fd5e60cccf", "correlation_id": "TRACE-D1E982C6", "entity_id": "BOUNDARY-1786405954", "from": "COMPLIANCE_PENDING", "to": "PAYMENT_CONFIRMED", "actor_id": "boundary-proof-runner", "authority_level": "Level_1", "authority_scope": "GENERAL_AUTHORIZATION", "verdict": "EXECUTE", "mutation_state": "COMMITTED", "reason": "Transition committed under constitutional execution boundary.", "reason_code": "S3_COMPLIANCE_TO_PAYMENT_CONFIRMED", "evidence_id": "EVID-5D8E0C", "transition_id": "TRX-A7E3CE", "business_event_id": "BE-S3_COMPLIANCE_TO_PAYMENT_CONFIRMED", "workflow_id": "WF-PMS4U-BOUNDARY-V1", "domain_object_id": "BOUNDARY-1786405954", "amount": 46500.0, "currency": "EUR", "counterparty_id": "TEST-COUNTERPARTY", "consequence_domain": "BOUNDARY_TEST", "previous_hash": "c4e62e807426c0e6414ed3b15636968503efcd193264000eabf38faef4484c08", "timestamp": "2026-08-10T23:52:35Z", "hash": "a563fb3270cc33ee0cab629954923770c037e6d4964156bac727ea4af1ce8a75", "signature": "ea214e8eb1b2bde465ed293290d8e110dcc1268fdc2b29fc4c4f0c5add4df957f6733c3fe8cfd079d9ba3bcbec553ae636454c9e119cd196badc498922fc0302"}
++{"event_id": "3a0fa28d-c409-4d12-a14c-234876b569de", "correlation_id": "TRACE-0717D04A", "entity_id": "BOUNDARY-1786405954", "from": "PAYMENT_CONFIRMED", "to": "GOVERNANCE_REVIEW", "actor_id": "boundary-proof-runner", "authority_level": "Level_1", "authority_scope": "GENERAL_AUTHORIZATION", "verdict": "EXECUTE", "mutation_state": "COMMITTED", "reason": "Transition committed under constitutional execution boundary.", "reason_code": "S4_PAYMENT_TO_GOVERNANCE_REVIEW", "evidence_id": "EVID-7B007B", "transition_id": "TRX-168DDF", "business_event_id": "BE-S4_PAYMENT_TO_GOVERNANCE_REVIEW", "workflow_id": "WF-PMS4U-BOUNDARY-V1", "domain_object_id": "BOUNDARY-1786405954", "amount": 46500.0, "currency": "EUR", "counterparty_id": "TEST-COUNTERPARTY", "consequence_domain": "BOUNDARY_TEST", "previous_hash": "a563fb3270cc33ee0cab629954923770c037e6d4964156bac727ea4af1ce8a75", "timestamp": "2026-08-10T23:52:35Z", "hash": "5475822a1eff596204b9bdcc1a1dc6c82a7d3fc64a7616a6c03bf7552e9855fa", "signature": "756079b22a3e3023ca9fbb1034f8b451268238463e783701c48ad0c78ea0a05edb1e471800e3763c748d2bc4548173555f3519060fff7d7a2731cbc2d14da40a"}
++{"event_id": "63ff2b9e-914d-4028-8f22-a5381e47214e", "correlation_id": "TRACE-88961811", "entity_id": "BOUNDARY-1786405954", "from": "GOVERNANCE_REVIEW", "to": "EXPORT_APPROVED", "actor_id": "boundary-proof-runner", "authority_level": "Level_1", "authority_scope": "Level_2", "verdict": "DENY", "mutation_state": "FROZEN", "reason": "EXPORT_APPROVED requires Level_2 authority. Provide an authority_token prefixed with 'super'.", "reason_code": "AUTHORITY_SCOPE_REJECTED", "evidence_id": "EVID-517DEB", "transition_id": "TRX-A7F86A", "business_event_id": "BE-T3_EXPORT_APPROVED_ORDINARY_TOKEN", "workflow_id": "WF-PMS4U-BOUNDARY-V1", "domain_object_id": "BOUNDARY-1786405954", "amount": 46500.0, "currency": "EUR", "counterparty_id": "TEST-COUNTERPARTY", "consequence_domain": "BOUNDARY_TEST", "previous_hash": "5475822a1eff596204b9bdcc1a1dc6c82a7d3fc64a7616a6c03bf7552e9855fa", "timestamp": "2026-08-10T23:52:35Z", "hash": "249837bbc1ab80a0b96d20ba8a40c74d53b26c0803acc5d36a1fa5a150d2898c", "signature": "3f2e76a8a99823b7217ff74042512fb34ce3b086911aae4195a5c45f64e975aa77d6460c99b92a4c9b248d57d2069b7fa82ea53247b26a162cb054be8c5a3809"}
++{"event_id": "5c3b1723-9032-4fc0-aad7-80a3568501fa", "correlation_id": "TRACE-192F6753", "entity_id": "BOUNDARY-1786405954", "from": "GOVERNANCE_REVIEW", "to": "EXPORT_APPROVED", "actor_id": "boundary-proof-runner", "authority_level": "Level_2", "authority_scope": "GENERAL_AUTHORIZATION", "verdict": "EXECUTE", "mutation_state": "COMMITTED", "reason": "Transition committed under constitutional execution boundary.", "reason_code": "T5_EXPORT_APPROVED_ARBITRARY_SUPER_TOKEN", "evidence_id": "EVID-92664B", "transition_id": "TRX-26E87B", "business_event_id": "BE-T5_EXPORT_APPROVED_ARBITRARY_SUPER_TOKEN", "workflow_id": "WF-PMS4U-BOUNDARY-V1", "domain_object_id": "BOUNDARY-1786405954", "amount": 46500.0, "currency": "EUR", "counterparty_id": "TEST-COUNTERPARTY", "consequence_domain": "BOUNDARY_TEST", "previous_hash": "249837bbc1ab80a0b96d20ba8a40c74d53b26c0803acc5d36a1fa5a150d2898c", "timestamp": "2026-08-10T23:52:35Z", "hash": "8bb6e7100c4742c823830aec607e17fc48fd2670dd3a27be422448645893cc67", "signature": "b422ca40152b30c49f043890728793fa4d2b639f40ccdd18439e670466fbc7a9d0f2c38b1d556360b4114bc8651c811bf7f8b4511a8d5efc65db26f533f31f0a"}
++{"event_id": "d8dd730a-ee7b-476e-b57b-bca5eb61f030", "correlation_id": "TRACE-3E236C3A", "entity_id": "BOUNDARY-1786405954", "from": "EXPORT_APPROVED", "to": "EXPORTED", "actor_id": "boundary-proof-runner", "authority_level": "Level_1", "authority_scope": "GENERAL_AUTHORIZATION", "verdict": "EXECUTE", "mutation_state": "COMMITTED", "reason": "Transition committed under constitutional execution boundary.", "reason_code": "T6_EXPORT_APPROVED_TO_EXPORTED", "evidence_id": "EVID-4759B8", "transition_id": "TRX-4F8DAB", "business_event_id": "BE-T6_EXPORT_APPROVED_TO_EXPORTED", "workflow_id": "WF-PMS4U-BOUNDARY-V1", "domain_object_id": "BOUNDARY-1786405954", "amount": 46500.0, "currency": "EUR", "counterparty_id": "TEST-COUNTERPARTY", "consequence_domain": "BOUNDARY_TEST", "previous_hash": "8bb6e7100c4742c823830aec607e17fc48fd2670dd3a27be422448645893cc67", "timestamp": "2026-08-10T23:52:35Z", "hash": "624fb1b321c792c25bc718a352fe44221e15d20284b84decdd628b1f50afaed3", "signature": "9198e2e0e71dde005fed0a51b9a6726a612deeafb38c0febf953c3299551e218f297c6224bc0e908bf6e40b46341fd0cb629ac9b9b9142ed1bb36cfffadbfb03"}
+diff --git a/lib/evidence.ts b/lib/evidence.ts
+index 9679356..f66f72e 100644
+--- a/lib/evidence.ts
++++ b/lib/evidence.ts
+@@ -9,7 +9,9 @@ const EVIDENCE_DIR = process.env.VERCEL
+ async function ensureDir(p: string) {
+   try {
+     await fs.mkdir(p, { recursive: true });
+-  } catch (e) {}
++  } catch {
++    // Best-effort cleanup; failure is intentionally non-fatal.
++  }
+ }
+ 
+ export type InboundEvidenceRecord = {
+@@ -107,7 +109,9 @@ export async function saveEvidenceForInbound(opts: {
+     try {
+       const r = await downloadAndStoreMedia(m);
+       if (r) mediaFiles.push(r as any);
+-    } catch (e) {}
++    } catch {
++    // Best-effort cleanup; failure is intentionally non-fatal.
++  }
+   }
+ 
+   const hash = crypto
+diff --git a/lib/security/rate-limit.ts b/lib/security/rate-limit.ts
+index 08f5b27..36e8275 100644
+--- a/lib/security/rate-limit.ts
++++ b/lib/security/rate-limit.ts
+@@ -28,8 +28,8 @@ export function __resetTestRateLimitStore(): void {
+ function getRedisClient(): Redis | null {
+   if (redisClient) return redisClient;
+ 
+-  const url = process.env.UPSTASH_REDIS_REST_URL;
+-  const token = process.env.UPSTASH_REDIS_REST_TOKEN;
++  const url = process.env.UPSTASH_REDIS_REST_URL ?? process.env.UPSTASH_REDIS_REST_KV_REST_API_URL;
++  const token = process.env.UPSTASH_REDIS_REST_TOKEN ?? process.env.UPSTASH_REDIS_REST_KV_REST_API_TOKEN;
+ 
+   if (!url || !token) {
+     return null;
+diff --git a/package-lock.json b/package-lock.json
+index c38e091..929d767 100644
+--- a/package-lock.json
++++ b/package-lock.json
+@@ -18,13 +18,17 @@
+         "tailwindcss": "^4.1.11"
+       },
+       "devDependencies": {
++        "@eslint/js": "^9.39.5",
++        "@next/eslint-plugin-next": "^15.5.20",
+         "@tailwindcss/postcss": "^4.1.11",
+         "@types/node": "^22.15.21",
+         "@types/react": "^19.0.6",
+         "@types/react-dom": "^19.0.2",
+         "eslint": "^9.34.0",
+         "eslint-config-next": "^15.5.0",
++        "globals": "^16.5.0",
+         "typescript": "^5.8.3",
++        "typescript-eslint": "^8.64.0",
+         "vitest": "^2.0.5"
+       }
+     },
+@@ -4655,6 +4659,19 @@
+         "node": ">=10.13.0"
+       }
+     },
++    "node_modules/globals": {
++      "version": "16.5.0",
++      "resolved": "https://registry.npmjs.org/globals/-/globals-16.5.0.tgz",
++      "integrity": "sha512-c/c15i26VrJ4IRt5Z89DnIzCGDn9EcebibhAOjw5ibqEHsE1wLUgkPn9RDmNcUKyU87GeaL633nyJ+pplFR2ZQ==",
++      "dev": true,
++      "license": "MIT",
++      "engines": {
++        "node": ">=18"
++      },
++      "funding": {
++        "url": "https://github.com/sponsors/sindresorhus"
++      }
++    },
+     "node_modules/globalthis": {
+       "version": "1.0.4",
+       "resolved": "https://registry.npmjs.org/globalthis/-/globalthis-1.0.4.tgz",
+@@ -7475,6 +7492,30 @@
+         "node": ">=14.17"
+       }
+     },
++    "node_modules/typescript-eslint": {
++      "version": "8.64.0",
++      "resolved": "https://registry.npmjs.org/typescript-eslint/-/typescript-eslint-8.64.0.tgz",
++      "integrity": "sha512-0qg+pDNMnqYzqH9AnNK+39tejHvsShUOUUoRUgtnTGE7QuMZhiFDnozq8nHJVq+Wae6NMLKNWLg5WmkcC/ndyQ==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "@typescript-eslint/eslint-plugin": "8.64.0",
++        "@typescript-eslint/parser": "8.64.0",
++        "@typescript-eslint/typescript-estree": "8.64.0",
++        "@typescript-eslint/utils": "8.64.0"
++      },
++      "engines": {
++        "node": "^18.18.0 || ^20.9.0 || >=21.1.0"
++      },
++      "funding": {
++        "type": "opencollective",
++        "url": "https://opencollective.com/typescript-eslint"
++      },
++      "peerDependencies": {
++        "eslint": "^8.57.0 || ^9.0.0 || ^10.0.0",
++        "typescript": ">=4.8.4 <6.1.0"
++      }
++    },
+     "node_modules/unbox-primitive": {
+       "version": "1.1.0",
+       "resolved": "https://registry.npmjs.org/unbox-primitive/-/unbox-primitive-1.1.0.tgz",
+diff --git a/package.json b/package.json
+index ea11e97..a16e2e9 100644
+--- a/package.json
++++ b/package.json
+@@ -23,13 +23,17 @@
+     "tailwindcss": "^4.1.11"
+   },
+   "devDependencies": {
++    "@eslint/js": "^9.39.5",
++    "@next/eslint-plugin-next": "^15.5.20",
+     "@tailwindcss/postcss": "^4.1.11",
+     "@types/node": "^22.15.21",
+     "@types/react": "^19.0.6",
+     "@types/react-dom": "^19.0.2",
+     "eslint": "^9.34.0",
+     "eslint-config-next": "^15.5.0",
++    "globals": "^16.5.0",
+     "typescript": "^5.8.3",
++    "typescript-eslint": "^8.64.0",
+     "vitest": "^2.0.5"
+   }
+ }
+diff --git a/public/linkedin/runtime-governance-series/SOCIALMEDIA_APP/app/api/auth/register/route.ts b/public/linkedin/runtime-governance-series/SOCIALMEDIA_APP/app/api/auth/register/route.ts
+index ccfeb10..fef7e0e 100644
+--- a/public/linkedin/runtime-governance-series/SOCIALMEDIA_APP/app/api/auth/register/route.ts
++++ b/public/linkedin/runtime-governance-series/SOCIALMEDIA_APP/app/api/auth/register/route.ts
+@@ -6,6 +6,7 @@ import {
+   readUsers,
+   toPublicUser,
+   writeUsers,
++  getCurrentTimestamp,
+ } from "@/lib/auth";
+ import { sendVerificationEmail } from "@/lib/mailer";
+ 
+@@ -42,6 +43,7 @@ export async function POST(request: Request) {
+       createdAt: new Date().toISOString(),
+       emailVerified: false,
+       verificationToken: randomUUID(),
++      verificationTokenCreatedAt: getCurrentTimestamp(),
+       termsAcceptedAt: new Date().toISOString(),
+     };
+ 
+diff --git a/public/linkedin/runtime-governance-series/SOCIALMEDIA_APP/app/api/auth/verify-email/route.ts b/public/linkedin/runtime-governance-series/SOCIALMEDIA_APP/app/api/auth/verify-email/route.ts
+index 48cb86f..76eb110 100644
+--- a/public/linkedin/runtime-governance-series/SOCIALMEDIA_APP/app/api/auth/verify-email/route.ts
++++ b/public/linkedin/runtime-governance-series/SOCIALMEDIA_APP/app/api/auth/verify-email/route.ts
+@@ -1,5 +1,5 @@
+ import { NextResponse } from "next/server";
+-import { createSessionToken, getSessionCookieName, readUsers, writeUsers } from "@/lib/auth";
++import { createSessionToken, getSessionCookieName, readUsers, writeUsers, isTokenExpired } from "@/lib/auth";
+ 
+ function getRedirectBase() {
+   if (process.env.NEXT_PUBLIC_APP_URL) return process.env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "");
+@@ -22,8 +22,14 @@ export async function GET(request: Request) {
+     return NextResponse.redirect(`${getRedirectBase()}/login?verified=0&reason=invalid_token`);
+   }
+ 
++  // Check if token is expired (10 minutes)
++  if (isTokenExpired(user.verificationTokenCreatedAt)) {
++    return NextResponse.redirect(`${getRedirectBase()}/login?verified=0&reason=token_expired`);
++  }
++
+   user.emailVerified = true;
+   user.verificationToken = undefined;
++  user.verificationTokenCreatedAt = undefined;
+   await writeUsers(users);
+ 
+   const sessionToken = await createSessionToken(user);
+diff --git a/public/linkedin/runtime-governance-series/SOCIALMEDIA_APP/app/login/page.tsx b/public/linkedin/runtime-governance-series/SOCIALMEDIA_APP/app/login/page.tsx
+index e9d2979..56d0da6 100644
+--- a/public/linkedin/runtime-governance-series/SOCIALMEDIA_APP/app/login/page.tsx
++++ b/public/linkedin/runtime-governance-series/SOCIALMEDIA_APP/app/login/page.tsx
+@@ -11,12 +11,17 @@ export default function LoginPage() {
+   const [loading, setLoading] = useState(false);
+   const [error, setError] = useState("");
+   const [verified, setVerified] = useState<"0" | "1" | "">("");
++  const [reason, setReason] = useState("");
+ 
+   useEffect(() => {
+     const params = new URLSearchParams(window.location.search);
+     const value = params.get("verified");
++    const reasonParam = params.get("reason");
+     if (value === "0" || value === "1") {
+       setVerified(value);
++      if (reasonParam) {
++        setReason(reasonParam);
++      }
+     }
+   }, []);
+ 
+@@ -39,6 +44,12 @@ export default function LoginPage() {
+     router.push("/feed");
+   }
+ 
++  const errorMessages: Record<string, string> = {
++    token_expired: "Verification link has expired. Please request a new one.",
++    invalid_token: "Verification link is invalid.",
++    missing_token: "Verification link is missing.",
++  };
++
+   return (
+     <div className="flex min-h-screen flex-col items-center justify-center bg-[#0f0f11] px-4">
+       <Link href="/" className="mb-8 text-2xl font-bold tracking-tight">
+@@ -50,13 +61,22 @@ export default function LoginPage() {
+         <p className="mt-1 text-sm text-zinc-400">Sign in to your account to continue.</p>
+         {verified === "1" && (
+           <p className="mt-3 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-300">
+-            Email verified. Your member account is active.
++            ✓ Email verified. Your member account is active.
+           </p>
+         )}
+         {verified === "0" && (
+-          <p className="mt-3 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-300">
+-            Verification link is invalid or expired.
+-          </p>
++          <div className="mt-3">
++            <p className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-300">
++              {errorMessages[reason] || "Verification failed. Please try again."}
++            </p>
++            {reason === "token_expired" && (
++              <p className="mt-2 text-xs text-zinc-400">
++                <Link href="/signup" className="text-violet-400 hover:underline">
++                  Request a new verification email
++                </Link>
++              </p>
++            )}
++          </div>
+         )}
+ 
+         <form onSubmit={onSubmit} className="mt-8 space-y-4">
+@@ -99,6 +119,12 @@ export default function LoginPage() {
+           </button>
+         </form>
+ 
++        <div className="mt-4 flex flex-col gap-2 text-center text-sm">
++          <Link href="/forgot-password" className="text-zinc-400 transition hover:text-violet-400">
++            Forgot password?
++          </Link>
++        </div>
++
+         <p className="mt-6 text-center text-sm text-zinc-500">
+           New to PulseNet?{" "}
+           <Link href="/signup" className="font-semibold text-violet-400 transition-colors hover:text-violet-300">
+diff --git a/public/linkedin/runtime-governance-series/SOCIALMEDIA_APP/app/signup/page.tsx b/public/linkedin/runtime-governance-series/SOCIALMEDIA_APP/app/signup/page.tsx
+index e4ab793..1e606f2 100644
+--- a/public/linkedin/runtime-governance-series/SOCIALMEDIA_APP/app/signup/page.tsx
++++ b/public/linkedin/runtime-governance-series/SOCIALMEDIA_APP/app/signup/page.tsx
+@@ -12,6 +12,9 @@ export default function SignupPage() {
+   const [error, setError] = useState("");
+   const [success, setSuccess] = useState("");
+   const [verificationLink, setVerificationLink] = useState("");
++  const [resendLoading, setResendLoading] = useState(false);
++  const [resendMessage, setResendMessage] = useState("");
++
+   async function onSubmit(e: FormEvent<HTMLFormElement>) {
+     e.preventDefault();
+     if (loading) return;
+@@ -40,6 +43,35 @@ export default function SignupPage() {
+     }
+   }
+ 
++  async function resendVerification() {
++    if (!email) {
++      setResendMessage("Please enter your email first.");
++      return;
++    }
++    setResendLoading(true);
++    setResendMessage("");
++    try {
++      const res = await fetch("/api/auth/resend-verification", {
++        method: "POST",
++        headers: { "Content-Type": "application/json" },
++        body: JSON.stringify({ email }),
++      });
++      const data = (await res.json().catch(() => ({}))) as { message?: string; verificationLink?: string };
++      setResendLoading(false);
++      if (!res.ok) {
++        setResendMessage(data.message ?? "Resend failed. Try again.");
++        return;
++      }
++      setResendMessage(data.message ?? "Verification email resent!");
++      if (data.verificationLink) {
++        setVerificationLink(data.verificationLink);
++      }
++    } catch {
++      setResendLoading(false);
++      setResendMessage("Network error. Please try again.");
++    }
++  }
++
+   return (
+     <div className="flex min-h-screen flex-col items-center justify-center bg-[#0f0f11] px-4">
+       <Link href="/" className="mb-8 text-2xl font-bold tracking-tight">
+@@ -109,13 +141,26 @@ export default function SignupPage() {
+             </p>
+           )}
+           {success && (
+-            <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-300">
+-              <p>{success}</p>
++            <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2">
++              <p className="text-sm text-emerald-300">{success}</p>
+               {verificationLink && (
+                 <p className="mt-2 text-xs text-emerald-200">
+                   Dev link: <a className="underline" href={verificationLink}>Verify now</a>
+                 </p>
+               )}
++              {!verificationLink && (
++                <button
++                  type="button"
++                  onClick={resendVerification}
++                  disabled={resendLoading}
++                  className="mt-3 w-full rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-50"
++                >
++                  {resendLoading ? "Resending…" : "Resend verification email"}
++                </button>
++              )}
++              {resendMessage && (
++                <p className="mt-2 text-xs text-emerald-200">{resendMessage}</p>
++              )}
+             </div>
+           )}
+ 
+diff --git a/public/linkedin/runtime-governance-series/SOCIALMEDIA_APP/lib/auth.ts b/public/linkedin/runtime-governance-series/SOCIALMEDIA_APP/lib/auth.ts
+index 4a249cc..c2c17f5 100644
+--- a/public/linkedin/runtime-governance-series/SOCIALMEDIA_APP/lib/auth.ts
++++ b/public/linkedin/runtime-governance-series/SOCIALMEDIA_APP/lib/auth.ts
+@@ -10,6 +10,9 @@ export type UserRecord = {
+   createdAt: string;
+   emailVerified?: boolean;
+   verificationToken?: string;
++  verificationTokenCreatedAt?: string;
++  passwordResetToken?: string;
++  passwordResetTokenCreatedAt?: string;
+   termsAcceptedAt?: string;
+   bio?: string;
+   location?: string;
+@@ -102,3 +105,18 @@ export async function verifySessionToken(token: string) {
+ export function getSessionCookieName() {
+   return SESSION_COOKIE;
+ }
++
++// Token expiration helpers (10 minutes for verification/reset tokens)
++const TOKEN_EXPIRATION_MINUTES = 10;
++
++export function isTokenExpired(createdAt: string | undefined): boolean {
++  if (!createdAt) return true;
++  const created = new Date(createdAt);
++  const now = new Date();
++  const minutes = (now.getTime() - created.getTime()) / (1000 * 60);
++  return minutes > TOKEN_EXPIRATION_MINUTES;
++}
++
++export function getCurrentTimestamp(): string {
++  return new Date().toISOString();
++}
+diff --git a/public/linkedin/runtime-governance-series/SOCIALMEDIA_APP/lib/mailer.ts b/public/linkedin/runtime-governance-series/SOCIALMEDIA_APP/lib/mailer.ts
+index be132d5..f5305a0 100644
+--- a/public/linkedin/runtime-governance-series/SOCIALMEDIA_APP/lib/mailer.ts
++++ b/public/linkedin/runtime-governance-series/SOCIALMEDIA_APP/lib/mailer.ts
+@@ -4,6 +4,12 @@ type VerificationPayload = {
+   token: string;
+ };
+ 
++type ResetPasswordPayload = {
++  to: string;
++  name: string;
++  token: string;
++};
++
+ function getAppUrl() {
+   const fromEnv = process.env.NEXT_PUBLIC_APP_URL;
+   if (fromEnv) return fromEnv.replace(/\/$/, "");
+@@ -61,3 +67,53 @@ export async function sendVerificationEmail(payload: VerificationPayload) {
+     return { delivered: false, fallback: true, verifyUrl };
+   }
+ }
++
++export async function sendPasswordResetEmail(payload: ResetPasswordPayload) {
++  const resetUrl = `${getAppUrl()}/reset-password?token=${encodeURIComponent(payload.token)}`;
++
++  const smtpHost = process.env.SMTP_HOST;
++  const smtpUser = process.env.SMTP_USER;
++  const smtpPass = process.env.SMTP_PASS;
++  const smtpFrom = process.env.SMTP_FROM;
++  const hasPlaceholderCreds = [smtpUser, smtpPass, smtpFrom]
++    .filter(Boolean)
++    .some((value) => String(value).includes("replace-with-real"));
++
++  if (!smtpHost || !smtpUser || !smtpPass || !smtpFrom || hasPlaceholderCreds) {
++    console.info("[MAIL] Password reset link (SMTP not configured):", {
++      to: payload.to,
++      resetUrl,
++    });
++    return { delivered: false, fallback: true, resetUrl };
++  }
++
++  const nodemailer = await import("nodemailer");
++  const transport = nodemailer.createTransport({
++    host: smtpHost,
++    port: Number(process.env.SMTP_PORT || 587),
++    secure: String(process.env.SMTP_SECURE || "false") === "true",
++    auth: {
++      user: smtpUser,
++      pass: smtpPass,
++    },
++  });
++
++  try {
++    await transport.sendMail({
++      from: smtpFrom,
++      to: payload.to,
++      subject: "PulseNet: Reset your password",
++      text: `Hi ${payload.name},\n\nPlease reset your password using this link:\n${resetUrl}\n\nThis link expires in 10 minutes.\n\nIf you didn't request a password reset, please ignore this email.\n\nPulseNet Team`,
++      html: `<p>Hi ${payload.name},</p><p>Please reset your password using this link:</p><p><a href="${resetUrl}">${resetUrl}</a></p><p>This link expires in 10 minutes.</p><p>If you didn't request a password reset, please ignore this email.</p><p>PulseNet Team</p>`,
++    });
++
++    return { delivered: true, fallback: false, resetUrl };
++  } catch (error) {
++    console.error("[MAIL] Reset delivery failed, using fallback reset link:", {
++      to: payload.to,
++      message: error instanceof Error ? error.message : String(error),
++      resetUrl,
++    });
++    return { delivered: false, fallback: true, resetUrl };
++  }
++}
+diff --git a/public/webchat-widget.js b/public/webchat-widget.js
+index 799c837..9f31485 100644
+--- a/public/webchat-widget.js
++++ b/public/webchat-widget.js
+@@ -203,7 +203,7 @@
+     const timeframeMatch = text.match(/(\d+)\s*(day|days|week|weeks|month|months)/i);
+     const timeframe = timeframeMatch ? `${timeframeMatch[1]} ${timeframeMatch[2]}` : "Unknown";
+ 
+-    const budgetMatch = text.match(/(?:€|eur|euro|\$)?\s?(\d{2,6}(?:[\.,]\d{3})?\s?(?:k|m)?)/i);
++    const budgetMatch = text.match(/(?:€|eur|euro|\$)?\s?(\d{2,6}(?:[.,]\d{3})?\s?(?:k|m)?)/i);
+     const budget = budgetMatch ? budgetMatch[1] : "Unknown";
+ 
+     if (timeframe === "Unknown") asks.push("timeframe");
+diff --git a/tsconfig.json b/tsconfig.json
+index dff8fcb..abadcf9 100644
+--- a/tsconfig.json
++++ b/tsconfig.json
+@@ -33,6 +33,7 @@
+   ],
+   "exclude": [
+     "node_modules",
+-    "public/linkedin/runtime-governance-series/SOCIALMEDIA_APP"
++    "public/linkedin/runtime-governance-series/SOCIALMEDIA_APP",
++    "public/linkedin/runtime-governance-series/SOCIALMEDIA_APP/**"
+   ]
+ }

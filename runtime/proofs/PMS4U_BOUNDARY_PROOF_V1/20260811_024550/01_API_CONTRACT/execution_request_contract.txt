@@ -1,0 +1,126 @@
+===== /execution-request =====
+{
+  "$ref": "#/components/schemas/ExecutionRequestSchema"
+}
+
+===== RESOLVED REQUEST SCHEMA =====
+{
+  "properties": {
+    "entity_id": {
+      "type": "string",
+      "title": "Entity Id"
+    },
+    "requested_transition": {
+      "$ref": "#/components/schemas/HuntState"
+    },
+    "actor": {
+      "type": "string",
+      "title": "Actor"
+    },
+    "authority_token": {
+      "type": "string",
+      "title": "Authority Token"
+    },
+    "reason": {
+      "type": "string",
+      "title": "Reason"
+    },
+    "business_event_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Business Event Id"
+    },
+    "workflow_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Workflow Id"
+    },
+    "domain_object_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Domain Object Id"
+    },
+    "amount": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Amount"
+    },
+    "currency": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Currency"
+    },
+    "counterparty_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Counterparty Id"
+    },
+    "consequence_domain": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Consequence Domain"
+    },
+    "decision_reason_code": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Decision Reason Code"
+    }
+  },
+  "type": "object",
+  "required": [
+    "entity_id",
+    "requested_transition",
+    "actor",
+    "authority_token",
+    "reason"
+  ],
+  "title": "ExecutionRequestSchema"
+}

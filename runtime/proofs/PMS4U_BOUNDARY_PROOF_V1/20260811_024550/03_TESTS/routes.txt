@@ -1,0 +1,12 @@
+/entities/{entity_id}/lineage GET
+/events GET
+/events/{event_id} GET
+/execution-request POST
+/events/{event_id}/verify GET
+/runtime/integrity-check/{entity_id} GET
+/runtime/status GET
+/runtime/divergence-report GET
+/runtime/rebuild-projection POST
+/runtime/rebuild-projection/{entity_id} POST
+/runtime/verify-ledger GET
+/trace/{entity_id} GET

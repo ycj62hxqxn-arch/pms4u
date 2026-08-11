@@ -1,0 +1,7 @@
+HTTP/1.1 201 Created
+date: Mon, 10 Aug 2026 23:52:35 GMT
+server: uvicorn
+content-length: 401
+content-type: application/json
+x-correlation-id: TRACE-3E236C3A
+

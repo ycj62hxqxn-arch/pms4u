@@ -1,0 +1,48 @@
+298-def process_execution_request(req: ExecutionRequestSchema, request: Request, db: Session = Depends(get_db)):
+299-    correlation_id = getattr(request.state, "correlation_id", "TRACE-INTERNAL")
+300-
+301-    authority_level = "Level_2" if req.authority_token.startswith("super") else "Level_1"
+302-
+303-    # 1. Fetch current state from Projection
+304-    projection = db.execute(
+305-        select(ProjectionEntity).where(ProjectionEntity.entity_id == req.entity_id)
+306-    ).scalar_one_or_none()
+307-    
+308-    current_state = projection.current_state if projection else HuntState.INTAKE.value
+309-    
+310:    # 2. Check Formal DAG
+311-    try:
+312-        current_enum = HuntState(current_state)
+313-    except ValueError:
+314-        current_enum = None
+315-        
+316-    try:
+317-        next_enum = HuntState(req.requested_transition)
+318-    except ValueError:
+319-        _append_authoritative_receipt(
+320-            correlation_id=correlation_id,
+321-            entity_id=req.entity_id,
+322-            from_state=current_state,
+323-            to_state=str(req.requested_transition),
+324-            actor_id=req.actor,
+325-            authority_level=authority_level,
+326-            authority_scope="GENERAL_AUTHORIZATION",
+327-            verdict="DENY",
+328-            mutation_state="FROZEN",
+329-            reason="Invalid target state requested",
+330-            reason_code="INVALID_TARGET_STATE",
+331-            business_event_id=req.business_event_id,
+332-            workflow_id=req.workflow_id,
+333-            domain_object_id=req.domain_object_id,
+334-            amount=req.amount,
+335-            currency=req.currency,
+336-            counterparty_id=req.counterparty_id,
+337-            consequence_domain=req.consequence_domain,
+338-        )
+339-        raise HTTPException(status_code=400, detail="Invalid target state requested")
+340-        
+341-    if current_enum and next_enum not in ALLOWED_TRANSITIONS.get(current_enum, []):
+342-        _append_authoritative_receipt(
+343-            correlation_id=correlation_id,
+344-            entity_id=req.entity_id,
+345-            from_state=current_state,

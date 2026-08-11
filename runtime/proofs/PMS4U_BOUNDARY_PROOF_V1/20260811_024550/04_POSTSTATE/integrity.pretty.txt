@@ -1,0 +1,7 @@
+{
+    "status": "SYNCED",
+    "entity_id": "BOUNDARY-1786405954",
+    "projection_state": "EXPORTED",
+    "replayed_state": "EXPORTED",
+    "integrity_verified": true
+}

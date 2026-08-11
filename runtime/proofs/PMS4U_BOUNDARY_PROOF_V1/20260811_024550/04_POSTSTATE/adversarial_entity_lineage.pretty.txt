@@ -1,0 +1,6 @@
+{
+    "entity_id": "ADVERSARIAL-1786405954",
+    "entity_type": "UNKNOWN",
+    "current_state": "NOT_FOUND",
+    "lineage": []
+}

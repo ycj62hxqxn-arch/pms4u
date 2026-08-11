@@ -1,0 +1,380 @@
+     1	from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException, status, Depends
+     2	from fastapi.middleware.cors import CORSMiddleware
+     3	from sqlalchemy.orm import Session
+     4	from sqlalchemy import select
+     5	from typing import List, Optional
+     6	import uuid
+     7	import os
+     8	import json
+     9	import hashlib
+    10	
+    11	from .db_session import get_db, engine, init_db
+    12	from src.db.models import Base, ExecutionEvent, ProjectionEntity
+    13	from src.db.ledger import EventSourcedLedger
+    14	from src.api.websocket_bus import bus
+    15	from governance_sdk.ui_contracts import GovernanceEventUI, ExecutionTraceViewerProps, ConstitutionalEventBusMessage
+    16	
+    17	from src.api.crypto_verification import verifier
+    18	from src.runtime.replay_engine import ReplayEngine
+    19	from src.runtime.projection_rebuilder import ProjectionRebuilder
+    20	from pydantic import BaseModel
+    21	import time
+    22	
+    23	
+    24	# Create tables for dev if they don't exist (assuming DB exists)
+    25	# Base.metadata.create_all(bind=engine)
+    26	
+    27	
+    28	from pydantic import BaseModel
+    29	from governance_sdk.states import HuntState, ALLOWED_TRANSITIONS
+    30	from governance_sdk.receipts import ExecutionReceipt
+    31	from governance_sdk.exceptions import IllegalStateJump
+    32	
+    33	# Constitutional Authority Scope Policy
+    34	# Mirrors governance-transition-policy.yaml authority_scopes
+    35	AUTHORITY_SCOPES: dict = {
+    36	    HuntState.EXPORT_APPROVED: {
+    37	        "min_level": "Level_2",
+    38	        "error": "EXPORT_APPROVED requires Level_2 authority. Provide an authority_token prefixed with 'super'."
+    39	    }
+    40	}
+    41	
+    42	
+    43	app = FastAPI(title="Constitutional Execution Runtime", version="1.0")
+    44	
+    45	
+    46	@app.on_event("startup")
+    47	def initialize_runtime_schema():
+    48	    init_db()
+    49	
+    50	from fastapi import Request
+    51	
+    52	@app.middleware("http")
+    53	async def correlation_id_middleware(request: Request, call_next):
+    54	    corr_id = request.headers.get("X-Correlation-ID")
+    55	    if not corr_id:
+    56	        corr_id = f"TRACE-{uuid.uuid4().hex[:8].upper()}"
+    57	    
+    58	    # Store in request state for execution-scoped tracing (Projection, Crypto-Verifications, etc.)
+    59	    request.state.correlation_id = corr_id
+    60	    
+    61	    response = await call_next(request)
+    62	    response.headers["X-Correlation-ID"] = corr_id
+    63	    return response
+    64	
+    65	@app.websocket("/ws/trace/{session_id}")
+    66	async def websocket_trace_endpoint(websocket: WebSocket, session_id: str):
+    67	    await bus.connect(websocket, session_id)
+    68	    try:
+    69	        while True:
+    70	            data = await websocket.receive_json()
+    71	            if "ack_event" in data:
+    72	                print(f"[{session_id}] ACK: {data['ack_event']}")
+    73	            elif "action" in data and data["action"] == "pause":
+    74	                print(f"[{session_id}] AUTHORITY PAUSE TRIGGERED")
+    75	    except WebSocketDisconnect:
+    76	        bus.disconnect(websocket)
+    77	
+    78	
+    79	app.add_middleware(
+    80	    CORSMiddleware,
+    81	    allow_origins=[
+    82	        "http://localhost:3000",
+    83	        "http://gtcs4u.info",
+    84	        "http://carshunter.gtcs4u.local",
+    85	        "http://trace.gtcs4u.local",
+    86	        "http://pms.bpbsolutionsltd.com",
+    87	        "https://pms.bpbsolutionsltd.com",
+    88	        "https://gtcs4u.com",
+    89	        "https://governance.gtcs4u.com"
+    90	    ],
+    91	    allow_credentials=True,
+    92	    allow_methods=["*"],
+    93	    allow_headers=["*"],
+    94	)
+    95	
+    96	@app.get("/entities/{entity_id}/lineage", response_model=ExecutionTraceViewerProps)
+    97	def get_entity_lineage(entity_id: str, db: Session = Depends(get_db)):
+    98	    """
+    99	    Returns the full constitutional lineage (Event Stream) for a given entity.
+   100	    This is what the Next.js Execution Trace UI consumes.
+   101	    """
+   102	    projection = db.execute(
+   103	        select(ProjectionEntity).where(ProjectionEntity.entity_id == entity_id)
+   104	    ).scalar_one_or_none()
+   105	    
+   106	    current_state = projection.current_state if projection else "NOT_FOUND"
+   107	    
+   108	    events = db.execute(
+   109	        select(ExecutionEvent)
+   110	        .where(ExecutionEvent.entity_id == entity_id)
+   111	        .order_by(ExecutionEvent.created_at.asc())
+   112	    ).scalars().all()
+   113	    
+   114	    lineage = []
+   115	    for ev in events:
+   116	        lineage.append(GovernanceEventUI(
+   117	            event_id=str(ev.event_id),
+   118	            event_name=ev.next_state, # Simplified mapping for visualization
+   119	            previous_state=ev.previous_state,
+   120	            next_state=ev.next_state,
+   121	            actor_id=ev.actor_id,
+   122	            authority_level=ev.authority_level,
+   123	            evidence_id=ev.evidence_id,
+   124	            transition_id=ev.transition_id,
+   125	            event_hash=ev.event_hash,
+   126	            previous_event_hash=ev.previous_event_hash,
+   127	            signature=ev.event_signature,
+   128	            timestamp=ev.created_at.isoformat(),
+   129	            status="EXECUTED" # Historically committed
+   130	        ))
+   131	        
+   132	    return ExecutionTraceViewerProps(
+   133	        entity_id=entity_id,
+   134	        entity_type=events[0].entity_type if events else "UNKNOWN",
+   135	        current_state=current_state,
+   136	        lineage=lineage
+   137	    )
+   138	
+   139	@app.get("/events", response_model=List[GovernanceEventUI])
+   140	def list_events(limit: int = 50, skip: int = 0, db: Session = Depends(get_db)):
+   141	    events = db.execute(
+   142	        select(ExecutionEvent)
+   143	        .order_by(ExecutionEvent.created_at.desc())
+   144	        .offset(skip)
+   145	        .limit(limit)
+   146	    ).scalars().all()
+   147	    
+   148	    return [
+   149	        GovernanceEventUI(
+   150	            event_id=str(ev.event_id),
+   151	            event_name=ev.next_state,
+   152	            previous_state=ev.previous_state,
+   153	            next_state=ev.next_state,
+   154	            actor_id=ev.actor_id,
+   155	            authority_level=ev.authority_level,
+   156	            evidence_id=ev.evidence_id,
+   157	            transition_id=ev.transition_id,
+   158	            event_hash=ev.event_hash,
+   159	            previous_event_hash=ev.previous_event_hash,
+   160	            signature=ev.event_signature,
+   161	            timestamp=ev.created_at.isoformat(),
+   162	            status="EXECUTED"
+   163	        ) for ev in events
+   164	    ]
+   165	
+   166	@app.get("/events/{event_id}", response_model=GovernanceEventUI)
+   167	def get_event_detail(event_id: uuid.UUID, db: Session = Depends(get_db)):
+   168	    ev = db.execute(
+   169	        select(ExecutionEvent).where(ExecutionEvent.event_id == event_id)
+   170	    ).scalar_one_or_none()
+   171	    
+   172	    if not ev:
+   173	        raise HTTPException(status_code=404, detail="Event not found")
+   174	        
+   175	    return GovernanceEventUI(
+   176	        event_id=str(ev.event_id),
+   177	        event_name=ev.next_state,
+   178	        previous_state=ev.previous_state,
+   179	        next_state=ev.next_state,
+   180	        actor_id=ev.actor_id,
+   181	        authority_level=ev.authority_level,
+   182	        evidence_id=ev.evidence_id,
+   183	        transition_id=ev.transition_id,
+   184	        event_hash=ev.event_hash,
+   185	        previous_event_hash=ev.previous_event_hash,
+   186	        signature=ev.event_signature,
+   187	        timestamp=ev.created_at.isoformat(),
+   188	        status="EXECUTED"
+   189	    )
+   190	
+   191	
+   192	
+   193	class ExecutionRequestSchema(BaseModel):
+   194	    entity_id: str
+   195	    requested_transition: HuntState
+   196	    actor: str
+   197	    authority_token: str
+   198	    reason: str
+   199	    business_event_id: Optional[str] = None
+   200	    workflow_id: Optional[str] = None
+   201	    domain_object_id: Optional[str] = None
+   202	    amount: Optional[float] = None
+   203	    currency: Optional[str] = None
+   204	    counterparty_id: Optional[str] = None
+   205	    consequence_domain: Optional[str] = None
+   206	    decision_reason_code: Optional[str] = None
+   207	
+   208	
+   209	def _authoritative_previous_hash(entity_id: str, ledger_path: str = "authoritative_ledger.jsonl") -> str:
+   210	    if not os.path.exists(ledger_path):
+   211	        return "GENESIS"
+   212	
+   213	    last_hash = "GENESIS"
+   214	    with open(ledger_path, "r") as f:
+   215	        for line in f:
+   216	            line = line.strip()
+   217	            if not line:
+   218	                continue
+   219	            try:
+   220	                row = json.loads(line)
+   221	            except Exception:
+   222	                continue
+   223	
+   224	            if row.get("entity_id") == entity_id and row.get("hash"):
+   225	                last_hash = row.get("hash")
+   226	    return last_hash
+   227	
+   228	
+   229	def _append_authoritative_receipt(
+   230	    *,
+   231	    correlation_id: str,
+   232	    entity_id: str,
+   233	    from_state: str,
+   234	    to_state: str,
+   235	    actor_id: str,
+   236	    authority_level: str,
+   237	    authority_scope: str,
+   238	    verdict: str,
+   239	    mutation_state: str,
+   240	    reason: str,
+   241	    reason_code: str,
+   242	    event_id: Optional[str] = None,
+   243	    evidence_id: Optional[str] = None,
+   244	    transition_id: Optional[str] = None,
+   245	    business_event_id: Optional[str] = None,
+   246	    workflow_id: Optional[str] = None,
+   247	    domain_object_id: Optional[str] = None,
+   248	    amount: Optional[float] = None,
+   249	    currency: Optional[str] = None,
+   250	    counterparty_id: Optional[str] = None,
+   251	    consequence_domain: Optional[str] = None,
+   252	) -> dict:
+   253	    previous_hash = _authoritative_previous_hash(entity_id)
+   254	    timestamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+   255	
+   256	    base_payload = {
+   257	        "event_id": event_id or str(uuid.uuid4()),
+   258	        "correlation_id": correlation_id,
+   259	        "entity_id": entity_id,
+   260	        "from": from_state,
+   261	        "to": to_state,
+   262	        "actor_id": actor_id,
+   263	        "authority_level": authority_level,
+   264	        "authority_scope": authority_scope,
+   265	        "verdict": verdict,
+   266	        "mutation_state": mutation_state,
+   267	        "reason": reason,
+   268	        "reason_code": reason_code,
+   269	        "evidence_id": evidence_id or f"EVID-{uuid.uuid4().hex[:6].upper()}",
+   270	        "transition_id": transition_id or f"TRX-{uuid.uuid4().hex[:6].upper()}",
+   271	        "business_event_id": business_event_id,
+   272	        "workflow_id": workflow_id,
+   273	        "domain_object_id": domain_object_id,
+   274	        "amount": amount,
+   275	        "currency": currency,
+   276	        "counterparty_id": counterparty_id,
+   277	        "consequence_domain": consequence_domain,
+   278	        "previous_hash": previous_hash,
+   279	        "timestamp": timestamp,
+   280	    }
+   281	
+   282	    canonical = json.dumps(base_payload, sort_keys=True, separators=(",", ":"))
+   283	    event_hash = hashlib.sha256(canonical.encode()).hexdigest()
+   284	    signature = verifier.sign_payload(event_hash)
+   285	
+   286	    entry = {
+   287	        **base_payload,
+   288	        "hash": event_hash,
+   289	        "signature": signature,
+   290	    }
+   291	
+   292	    with open("authoritative_ledger.jsonl", "a") as f:
+   293	        f.write(json.dumps(entry) + "\n")
+   294	
+   295	    return entry
+   296	
+   297	@app.post("/execution-request", response_model=ExecutionReceipt, status_code=201)
+   298	def process_execution_request(req: ExecutionRequestSchema, request: Request, db: Session = Depends(get_db)):
+   299	    correlation_id = getattr(request.state, "correlation_id", "TRACE-INTERNAL")
+   300	
+   301	    authority_level = "Level_2" if req.authority_token.startswith("super") else "Level_1"
+   302	
+   303	    # 1. Fetch current state from Projection
+   304	    projection = db.execute(
+   305	        select(ProjectionEntity).where(ProjectionEntity.entity_id == req.entity_id)
+   306	    ).scalar_one_or_none()
+   307	    
+   308	    current_state = projection.current_state if projection else HuntState.INTAKE.value
+   309	    
+   310	    # 2. Check Formal DAG
+   311	    try:
+   312	        current_enum = HuntState(current_state)
+   313	    except ValueError:
+   314	        current_enum = None
+   315	        
+   316	    try:
+   317	        next_enum = HuntState(req.requested_transition)
+   318	    except ValueError:
+   319	        _append_authoritative_receipt(
+   320	            correlation_id=correlation_id,
+   321	            entity_id=req.entity_id,
+   322	            from_state=current_state,
+   323	            to_state=str(req.requested_transition),
+   324	            actor_id=req.actor,
+   325	            authority_level=authority_level,
+   326	            authority_scope="GENERAL_AUTHORIZATION",
+   327	            verdict="DENY",
+   328	            mutation_state="FROZEN",
+   329	            reason="Invalid target state requested",
+   330	            reason_code="INVALID_TARGET_STATE",
+   331	            business_event_id=req.business_event_id,
+   332	            workflow_id=req.workflow_id,
+   333	            domain_object_id=req.domain_object_id,
+   334	            amount=req.amount,
+   335	            currency=req.currency,
+   336	            counterparty_id=req.counterparty_id,
+   337	            consequence_domain=req.consequence_domain,
+   338	        )
+   339	        raise HTTPException(status_code=400, detail="Invalid target state requested")
+   340	        
+   341	    if current_enum and next_enum not in ALLOWED_TRANSITIONS.get(current_enum, []):
+   342	        _append_authoritative_receipt(
+   343	            correlation_id=correlation_id,
+   344	            entity_id=req.entity_id,
+   345	            from_state=current_state,
+   346	            to_state=req.requested_transition,
+   347	            actor_id=req.actor,
+   348	            authority_level=authority_level,
+   349	            authority_scope="GENERAL_AUTHORIZATION",
+   350	            verdict="DENY",
+   351	            mutation_state="FROZEN",
+   352	            reason="Illegal state jump rejected by constitutional transition graph.",
+   353	            reason_code="ILLEGAL_STATE_JUMP_REJECTED",
+   354	            business_event_id=req.business_event_id,
+   355	            workflow_id=req.workflow_id,
+   356	            domain_object_id=req.domain_object_id,
+   357	            amount=req.amount,
+   358	            currency=req.currency,
+   359	            counterparty_id=req.counterparty_id,
+   360	            consequence_domain=req.consequence_domain,
+   361	        )
+   362	        raise HTTPException(status_code=422, detail="ILLEGAL_STATE_JUMP_REJECTED")
+   363	
+   364	    # 2b. Constitutional Authority Scope Enforcement
+   365	    scope_policy = AUTHORITY_SCOPES.get(next_enum)
+   366	    if scope_policy and authority_level != scope_policy["min_level"]:
+   367	        _append_authoritative_receipt(
+   368	            correlation_id=correlation_id,
+   369	            entity_id=req.entity_id,
+   370	            from_state=current_state,
+   371	            to_state=req.requested_transition,
+   372	            actor_id=req.actor,
+   373	            authority_level=authority_level,
+   374	            authority_scope=scope_policy["min_level"],
+   375	            verdict="DENY",
+   376	            mutation_state="FROZEN",
+   377	            reason=scope_policy["error"],
+   378	            reason_code="AUTHORITY_SCOPE_REJECTED",
+   379	            business_event_id=req.business_event_id,
+   380	            workflow_id=req.workflow_id,

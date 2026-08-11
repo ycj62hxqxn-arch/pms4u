@@ -1,0 +1,16 @@
+ENUM_COUNT = 7
+STATE_0=INTAKE
+STATE_1=VERIFIED
+STATE_2=COMPLIANCE_PENDING
+STATE_3=PAYMENT_CONFIRMED
+STATE_4=GOVERNANCE_REVIEW
+STATE_5=EXPORT_APPROVED
+STATE_6=EXPORTED
+
+TEST PLAN
+---------
+T1: fresh entity -> first plausible successor
+T2: fresh entity -> distant state (illegal-jump candidate)
+T3: authority boundary with ordinary token
+T4: authority boundary with token beginning 'super'
+T5: adversarial arbitrary token beginning 'super'
