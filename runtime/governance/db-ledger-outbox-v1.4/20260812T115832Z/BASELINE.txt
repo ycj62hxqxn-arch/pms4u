@@ -1,0 +1,4 @@
+BASE_COMMIT=8113c25a41db1e39403c972368f5dc10a65b8127
+BASE_TAG=pms4u-transactional-atomicity-v1.3
+BRANCH=repair/db-ledger-outbox-v1.4
+TIMESTAMP_UTC=20260812T115832Z

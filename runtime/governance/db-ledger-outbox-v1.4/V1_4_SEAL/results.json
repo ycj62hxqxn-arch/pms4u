@@ -1,0 +1,441 @@
+{
+  "cases": [
+    {
+      "case": "CONTROL",
+      "fault": null,
+      "entity_id": "OUTBOX-CONTROL-1786538687284",
+      "db": "/Users/alaaatia/pms4u/governance-core/runtime/outbox_v1_4_CONTROL_1786538687284.db",
+      "ledger": "/Users/alaaatia/pms4u/governance-core/runtime/test-ledgers/outbox_v1_4_CONTROL_1786538687284.jsonl",
+      "http": 201,
+      "response": {
+        "approved": true,
+        "transition": "VERIFIED",
+        "evidence_id": "EVID-861027",
+        "authority_signature": "076aa1d9198ef65e97c53aa54ca488a3d7c095994b077f8e3da181cc3e9f0a1bbc817f7f2eb9edaf91523b27f1132c35f243b3e9373de5862588e3fef84af304",
+        "event_hash": "d70f9fe1c2dffc6204eddfc1bdad47b325e050238b31bbd5fd8310338bade751",
+        "correlation_id": "TRACE-8C37B2A4",
+        "timestamp": "2026-08-12T12:44:48.126762Z",
+        "projection_version": 1
+      },
+      "db_state": {
+        "governance_authority_nonces": 1,
+        "governance_execution_events": 1,
+        "governance_projection_cache": 1,
+        "governance_ledger_outbox": 1,
+        "projection_state": "VERIFIED",
+        "projection_version": 1,
+        "outbox": {
+          "id": "OUTBOX-4F7288B5725445A4B7E52DB2BF9A2986",
+          "event_id": "51266f5a-8e9f-4152-8e1a-719b19b96868",
+          "status": "DELIVERED",
+          "attempt_count": 1,
+          "last_error": null,
+          "delivered_at": "2026-08-12 12:44:48.132512",
+          "receipt_payload_json": "{\"actor_id\":\"outbox-v1.4-proof\",\"amount\":null,\"authority_level\":\"Level_2\",\"authority_scope\":\"GENERAL_AUTHORIZATION\",\"business_event_id\":\"BE-CONTROL-1786538687284\",\"consequence_domain\":\"trade_compliance\",\"correlation_id\":\"TRACE-8C37B2A4\",\"counterparty_id\":null,\"currency\":null,\"domain_object_id\":\"OUTBOX-CONTROL-1786538687284\",\"entity_id\":\"OUTBOX-CONTROL-1786538687284\",\"event_id\":\"51266f5a-8e9f-4152-8e1a-719b19b96868\",\"evidence_id\":\"EVID-861027\",\"from_state\":\"INTAKE\",\"mutation_state\":\"COMMITTED\",\"reason\":\"Transition committed under constitutional execution boundary.\",\"reason_code\":\"ADMISSIBLE\",\"to_state\":\"VERIFIED\",\"transition_id\":\"TRX-408A14\",\"verdict\":\"EXECUTE\",\"workflow_id\":\"OUTBOX-V1.4\"}"
+        }
+      },
+      "ledger_count": 1,
+      "ledger_entries": [
+        {
+          "event_id": "51266f5a-8e9f-4152-8e1a-719b19b96868",
+          "correlation_id": "TRACE-8C37B2A4",
+          "entity_id": "OUTBOX-CONTROL-1786538687284",
+          "from": "INTAKE",
+          "to": "VERIFIED",
+          "actor_id": "outbox-v1.4-proof",
+          "authority_level": "Level_2",
+          "authority_scope": "GENERAL_AUTHORIZATION",
+          "verdict": "EXECUTE",
+          "mutation_state": "COMMITTED",
+          "reason": "Transition committed under constitutional execution boundary.",
+          "reason_code": "ADMISSIBLE",
+          "evidence_id": "EVID-861027",
+          "transition_id": "TRX-408A14",
+          "business_event_id": "BE-CONTROL-1786538687284",
+          "workflow_id": "OUTBOX-V1.4",
+          "domain_object_id": "OUTBOX-CONTROL-1786538687284",
+          "amount": null,
+          "currency": null,
+          "counterparty_id": null,
+          "consequence_domain": "trade_compliance",
+          "previous_hash": "GENESIS",
+          "timestamp": "2026-08-12T12:44:48Z",
+          "hash": "95f101b61a5e42682c8e8da7fd904b375a86b07e33f5814ac061eb581bcca81a",
+          "signature": "0a74052bdb263cb7ef36c462d43e9dfdf25bbf053c1b397d00df2624af8ce3174f581dfe7a56afa75d87f9c131bcbe5775aa4951186cface2fda50634c323d02"
+        }
+      ]
+    },
+    {
+      "case": "F0_BEFORE_OUTBOX_INSERT",
+      "fault": "BEFORE_OUTBOX_INSERT",
+      "entity_id": "OUTBOX-F0_BEFORE_OUTBOX_INSERT-1786538688575",
+      "db": "/Users/alaaatia/pms4u/governance-core/runtime/outbox_v1_4_F0_BEFORE_OUTBOX_INSERT_1786538688575.db",
+      "ledger": "/Users/alaaatia/pms4u/governance-core/runtime/test-ledgers/outbox_v1_4_F0_BEFORE_OUTBOX_INSERT_1786538688575.jsonl",
+      "http": 500,
+      "response": {
+        "detail": "PMS4U_FAULT_INJECTION:BEFORE_OUTBOX_INSERT"
+      },
+      "db_state": {
+        "governance_authority_nonces": 0,
+        "governance_execution_events": 0,
+        "governance_projection_cache": 0,
+        "governance_ledger_outbox": 0,
+        "projection_state": null,
+        "projection_version": null,
+        "outbox": null
+      },
+      "ledger_count": 0,
+      "ledger_entries": [],
+      "rollback_pass": true
+    },
+    {
+      "case": "F1_AFTER_OUTBOX_FLUSH",
+      "fault": "AFTER_OUTBOX_FLUSH_BEFORE_DB_COMMIT",
+      "entity_id": "OUTBOX-F1_AFTER_OUTBOX_FLUSH-1786538689531",
+      "db": "/Users/alaaatia/pms4u/governance-core/runtime/outbox_v1_4_F1_AFTER_OUTBOX_FLUSH_1786538689531.db",
+      "ledger": "/Users/alaaatia/pms4u/governance-core/runtime/test-ledgers/outbox_v1_4_F1_AFTER_OUTBOX_FLUSH_1786538689531.jsonl",
+      "http": 500,
+      "response": {
+        "detail": "PMS4U_FAULT_INJECTION:AFTER_OUTBOX_FLUSH_BEFORE_DB_COMMIT"
+      },
+      "db_state": {
+        "governance_authority_nonces": 0,
+        "governance_execution_events": 0,
+        "governance_projection_cache": 0,
+        "governance_ledger_outbox": 0,
+        "projection_state": null,
+        "projection_version": null,
+        "outbox": null
+      },
+      "ledger_count": 0,
+      "ledger_entries": [],
+      "rollback_pass": true
+    },
+    {
+      "case": "F2_AFTER_DB_COMMIT",
+      "fault": "AFTER_DB_COMMIT_BEFORE_DISPATCH",
+      "entity_id": "OUTBOX-F2_AFTER_DB_COMMIT-1786538690544",
+      "db": "/Users/alaaatia/pms4u/governance-core/runtime/outbox_v1_4_F2_AFTER_DB_COMMIT_1786538690544.db",
+      "ledger": "/Users/alaaatia/pms4u/governance-core/runtime/test-ledgers/outbox_v1_4_F2_AFTER_DB_COMMIT_1786538690544.jsonl",
+      "http": 500,
+      "response": {
+        "raw": "Internal Server Error"
+      },
+      "db_state": {
+        "governance_authority_nonces": 1,
+        "governance_execution_events": 1,
+        "governance_projection_cache": 1,
+        "governance_ledger_outbox": 1,
+        "projection_state": "VERIFIED",
+        "projection_version": 1,
+        "outbox": {
+          "id": "OUTBOX-161AEBC79E4E498AB6B62220FE9A47B2",
+          "event_id": "b65b2ead-9b3e-40e4-a3d3-24c66fbee388",
+          "status": "PENDING",
+          "attempt_count": 0,
+          "last_error": null,
+          "delivered_at": null,
+          "receipt_payload_json": "{\"actor_id\":\"outbox-v1.4-proof\",\"amount\":null,\"authority_level\":\"Level_2\",\"authority_scope\":\"GENERAL_AUTHORIZATION\",\"business_event_id\":\"BE-F2_AFTER_DB_COMMIT-1786538690544\",\"consequence_domain\":\"trade_compliance\",\"correlation_id\":\"TRACE-AA39F5D1\",\"counterparty_id\":null,\"currency\":null,\"domain_object_id\":\"OUTBOX-F2_AFTER_DB_COMMIT-1786538690544\",\"entity_id\":\"OUTBOX-F2_AFTER_DB_COMMIT-1786538690544\",\"event_id\":\"b65b2ead-9b3e-40e4-a3d3-24c66fbee388\",\"evidence_id\":\"EVID-EA3EE6\",\"from_state\":\"INTAKE\",\"mutation_state\":\"COMMITTED\",\"reason\":\"Transition committed under constitutional execution boundary.\",\"reason_code\":\"ADMISSIBLE\",\"to_state\":\"VERIFIED\",\"transition_id\":\"TRX-9C8938\",\"verdict\":\"EXECUTE\",\"workflow_id\":\"OUTBOX-V1.4\"}"
+        }
+      },
+      "ledger_count": 0,
+      "ledger_entries": []
+    },
+    {
+      "case": "F3_AFTER_LEDGER_APPEND",
+      "fault": "AFTER_LEDGER_APPEND_BEFORE_OUTBOX_DELIVERED",
+      "entity_id": "OUTBOX-F3_AFTER_LEDGER_APPEND-1786538691552",
+      "db": "/Users/alaaatia/pms4u/governance-core/runtime/outbox_v1_4_F3_AFTER_LEDGER_APPEND_1786538691552.db",
+      "ledger": "/Users/alaaatia/pms4u/governance-core/runtime/test-ledgers/outbox_v1_4_F3_AFTER_LEDGER_APPEND_1786538691552.jsonl",
+      "http": 500,
+      "response": {
+        "raw": "Internal Server Error"
+      },
+      "db_state": {
+        "governance_authority_nonces": 1,
+        "governance_execution_events": 1,
+        "governance_projection_cache": 1,
+        "governance_ledger_outbox": 1,
+        "projection_state": "VERIFIED",
+        "projection_version": 1,
+        "outbox": {
+          "id": "OUTBOX-724F949719BF48E68B94BA0639EF9D95",
+          "event_id": "c0d79224-082c-47ea-b37d-c17c89250903",
+          "status": "PENDING",
+          "attempt_count": 0,
+          "last_error": null,
+          "delivered_at": null,
+          "receipt_payload_json": "{\"actor_id\":\"outbox-v1.4-proof\",\"amount\":null,\"authority_level\":\"Level_2\",\"authority_scope\":\"GENERAL_AUTHORIZATION\",\"business_event_id\":\"BE-F3_AFTER_LEDGER_APPEND-1786538691552\",\"consequence_domain\":\"trade_compliance\",\"correlation_id\":\"TRACE-A06EF813\",\"counterparty_id\":null,\"currency\":null,\"domain_object_id\":\"OUTBOX-F3_AFTER_LEDGER_APPEND-1786538691552\",\"entity_id\":\"OUTBOX-F3_AFTER_LEDGER_APPEND-1786538691552\",\"event_id\":\"c0d79224-082c-47ea-b37d-c17c89250903\",\"evidence_id\":\"EVID-69DBC2\",\"from_state\":\"INTAKE\",\"mutation_state\":\"COMMITTED\",\"reason\":\"Transition committed under constitutional execution boundary.\",\"reason_code\":\"ADMISSIBLE\",\"to_state\":\"VERIFIED\",\"transition_id\":\"TRX-E8773D\",\"verdict\":\"EXECUTE\",\"workflow_id\":\"OUTBOX-V1.4\"}"
+        }
+      },
+      "ledger_count": 1,
+      "ledger_entries": [
+        {
+          "event_id": "c0d79224-082c-47ea-b37d-c17c89250903",
+          "correlation_id": "TRACE-A06EF813",
+          "entity_id": "OUTBOX-F3_AFTER_LEDGER_APPEND-1786538691552",
+          "from": "INTAKE",
+          "to": "VERIFIED",
+          "actor_id": "outbox-v1.4-proof",
+          "authority_level": "Level_2",
+          "authority_scope": "GENERAL_AUTHORIZATION",
+          "verdict": "EXECUTE",
+          "mutation_state": "COMMITTED",
+          "reason": "Transition committed under constitutional execution boundary.",
+          "reason_code": "ADMISSIBLE",
+          "evidence_id": "EVID-69DBC2",
+          "transition_id": "TRX-E8773D",
+          "business_event_id": "BE-F3_AFTER_LEDGER_APPEND-1786538691552",
+          "workflow_id": "OUTBOX-V1.4",
+          "domain_object_id": "OUTBOX-F3_AFTER_LEDGER_APPEND-1786538691552",
+          "amount": null,
+          "currency": null,
+          "counterparty_id": null,
+          "consequence_domain": "trade_compliance",
+          "previous_hash": "GENESIS",
+          "timestamp": "2026-08-12T12:44:52Z",
+          "hash": "1c671a0a9f969f2cc0155305aa35a5bb63a8f63c1b3abe42484243966b7fb650",
+          "signature": "4f38ba0456adfe55275909f7019c9aecbcf77059a5c666344d5f07d371a1628b5ced58df0cea3e4f424086ee52540c5e28c7c8f3534d1a0fb4fd812f193d8c0b"
+        }
+      ]
+    }
+  ],
+  "f2_recovery": {
+    "exit_code": 0,
+    "stdout": "{\n  \"selected\": 1,\n  \"delivered\": 1,\n  \"failed\": 0\n}\n",
+    "stderr": "",
+    "db_state": {
+      "governance_authority_nonces": 1,
+      "governance_execution_events": 1,
+      "governance_projection_cache": 1,
+      "governance_ledger_outbox": 1,
+      "projection_state": "VERIFIED",
+      "projection_version": 1,
+      "outbox": {
+        "id": "OUTBOX-161AEBC79E4E498AB6B62220FE9A47B2",
+        "event_id": "b65b2ead-9b3e-40e4-a3d3-24c66fbee388",
+        "status": "DELIVERED",
+        "attempt_count": 1,
+        "last_error": null,
+        "delivered_at": "2026-08-12 12:44:52.986384",
+        "receipt_payload_json": "{\"actor_id\":\"outbox-v1.4-proof\",\"amount\":null,\"authority_level\":\"Level_2\",\"authority_scope\":\"GENERAL_AUTHORIZATION\",\"business_event_id\":\"BE-F2_AFTER_DB_COMMIT-1786538690544\",\"consequence_domain\":\"trade_compliance\",\"correlation_id\":\"TRACE-AA39F5D1\",\"counterparty_id\":null,\"currency\":null,\"domain_object_id\":\"OUTBOX-F2_AFTER_DB_COMMIT-1786538690544\",\"entity_id\":\"OUTBOX-F2_AFTER_DB_COMMIT-1786538690544\",\"event_id\":\"b65b2ead-9b3e-40e4-a3d3-24c66fbee388\",\"evidence_id\":\"EVID-EA3EE6\",\"from_state\":\"INTAKE\",\"mutation_state\":\"COMMITTED\",\"reason\":\"Transition committed under constitutional execution boundary.\",\"reason_code\":\"ADMISSIBLE\",\"to_state\":\"VERIFIED\",\"transition_id\":\"TRX-9C8938\",\"verdict\":\"EXECUTE\",\"workflow_id\":\"OUTBOX-V1.4\"}"
+      }
+    },
+    "ledger_count": 1,
+    "ledger_entries": [
+      {
+        "event_id": "b65b2ead-9b3e-40e4-a3d3-24c66fbee388",
+        "correlation_id": "TRACE-AA39F5D1",
+        "entity_id": "OUTBOX-F2_AFTER_DB_COMMIT-1786538690544",
+        "from": "INTAKE",
+        "to": "VERIFIED",
+        "actor_id": "outbox-v1.4-proof",
+        "authority_level": "Level_2",
+        "authority_scope": "GENERAL_AUTHORIZATION",
+        "verdict": "EXECUTE",
+        "mutation_state": "COMMITTED",
+        "reason": "Transition committed under constitutional execution boundary.",
+        "reason_code": "ADMISSIBLE",
+        "evidence_id": "EVID-EA3EE6",
+        "transition_id": "TRX-9C8938",
+        "business_event_id": "BE-F2_AFTER_DB_COMMIT-1786538690544",
+        "workflow_id": "OUTBOX-V1.4",
+        "domain_object_id": "OUTBOX-F2_AFTER_DB_COMMIT-1786538690544",
+        "amount": null,
+        "currency": null,
+        "counterparty_id": null,
+        "consequence_domain": "trade_compliance",
+        "previous_hash": "GENESIS",
+        "timestamp": "2026-08-12T12:44:52Z",
+        "hash": "58a4198b000fa8d6b3a3951f0956afecf5dd1a41f7f00142543ff8166547265c",
+        "signature": "a3cd85b4d9cc062ca804cac760c834ef94735f9d85cc5ca18237f9034a8e6f155bacbaa3bcc7ee8415ad76e36d8ffc890814dfac81df487e9ff3e4e3fe98fd0d"
+      }
+    ]
+  },
+  "f3_recovery": {
+    "exit_code": 0,
+    "stdout": "{\n  \"selected\": 1,\n  \"delivered\": 1,\n  \"failed\": 0\n}\n",
+    "stderr": "",
+    "db_state": {
+      "governance_authority_nonces": 1,
+      "governance_execution_events": 1,
+      "governance_projection_cache": 1,
+      "governance_ledger_outbox": 1,
+      "projection_state": "VERIFIED",
+      "projection_version": 1,
+      "outbox": {
+        "id": "OUTBOX-724F949719BF48E68B94BA0639EF9D95",
+        "event_id": "c0d79224-082c-47ea-b37d-c17c89250903",
+        "status": "DELIVERED",
+        "attempt_count": 1,
+        "last_error": null,
+        "delivered_at": "2026-08-12 12:44:53.522195",
+        "receipt_payload_json": "{\"actor_id\":\"outbox-v1.4-proof\",\"amount\":null,\"authority_level\":\"Level_2\",\"authority_scope\":\"GENERAL_AUTHORIZATION\",\"business_event_id\":\"BE-F3_AFTER_LEDGER_APPEND-1786538691552\",\"consequence_domain\":\"trade_compliance\",\"correlation_id\":\"TRACE-A06EF813\",\"counterparty_id\":null,\"currency\":null,\"domain_object_id\":\"OUTBOX-F3_AFTER_LEDGER_APPEND-1786538691552\",\"entity_id\":\"OUTBOX-F3_AFTER_LEDGER_APPEND-1786538691552\",\"event_id\":\"c0d79224-082c-47ea-b37d-c17c89250903\",\"evidence_id\":\"EVID-69DBC2\",\"from_state\":\"INTAKE\",\"mutation_state\":\"COMMITTED\",\"reason\":\"Transition committed under constitutional execution boundary.\",\"reason_code\":\"ADMISSIBLE\",\"to_state\":\"VERIFIED\",\"transition_id\":\"TRX-E8773D\",\"verdict\":\"EXECUTE\",\"workflow_id\":\"OUTBOX-V1.4\"}"
+      }
+    },
+    "ledger_count": 1,
+    "ledger_entries": [
+      {
+        "event_id": "c0d79224-082c-47ea-b37d-c17c89250903",
+        "correlation_id": "TRACE-A06EF813",
+        "entity_id": "OUTBOX-F3_AFTER_LEDGER_APPEND-1786538691552",
+        "from": "INTAKE",
+        "to": "VERIFIED",
+        "actor_id": "outbox-v1.4-proof",
+        "authority_level": "Level_2",
+        "authority_scope": "GENERAL_AUTHORIZATION",
+        "verdict": "EXECUTE",
+        "mutation_state": "COMMITTED",
+        "reason": "Transition committed under constitutional execution boundary.",
+        "reason_code": "ADMISSIBLE",
+        "evidence_id": "EVID-69DBC2",
+        "transition_id": "TRX-E8773D",
+        "business_event_id": "BE-F3_AFTER_LEDGER_APPEND-1786538691552",
+        "workflow_id": "OUTBOX-V1.4",
+        "domain_object_id": "OUTBOX-F3_AFTER_LEDGER_APPEND-1786538691552",
+        "amount": null,
+        "currency": null,
+        "counterparty_id": null,
+        "consequence_domain": "trade_compliance",
+        "previous_hash": "GENESIS",
+        "timestamp": "2026-08-12T12:44:52Z",
+        "hash": "1c671a0a9f969f2cc0155305aa35a5bb63a8f63c1b3abe42484243966b7fb650",
+        "signature": "4f38ba0456adfe55275909f7019c9aecbcf77059a5c666344d5f07d371a1628b5ced58df0cea3e4f424086ee52540c5e28c7c8f3534d1a0fb4fd812f193d8c0b"
+      }
+    ]
+  },
+  "f4_repeat": {
+    "exit_code": 0,
+    "stdout": "{\n  \"selected\": 0,\n  \"delivered\": 0,\n  \"failed\": 0\n}\n",
+    "stderr": "",
+    "db_state": {
+      "governance_authority_nonces": 1,
+      "governance_execution_events": 1,
+      "governance_projection_cache": 1,
+      "governance_ledger_outbox": 1,
+      "projection_state": "VERIFIED",
+      "projection_version": 1,
+      "outbox": {
+        "id": "OUTBOX-724F949719BF48E68B94BA0639EF9D95",
+        "event_id": "c0d79224-082c-47ea-b37d-c17c89250903",
+        "status": "DELIVERED",
+        "attempt_count": 1,
+        "last_error": null,
+        "delivered_at": "2026-08-12 12:44:53.522195",
+        "receipt_payload_json": "{\"actor_id\":\"outbox-v1.4-proof\",\"amount\":null,\"authority_level\":\"Level_2\",\"authority_scope\":\"GENERAL_AUTHORIZATION\",\"business_event_id\":\"BE-F3_AFTER_LEDGER_APPEND-1786538691552\",\"consequence_domain\":\"trade_compliance\",\"correlation_id\":\"TRACE-A06EF813\",\"counterparty_id\":null,\"currency\":null,\"domain_object_id\":\"OUTBOX-F3_AFTER_LEDGER_APPEND-1786538691552\",\"entity_id\":\"OUTBOX-F3_AFTER_LEDGER_APPEND-1786538691552\",\"event_id\":\"c0d79224-082c-47ea-b37d-c17c89250903\",\"evidence_id\":\"EVID-69DBC2\",\"from_state\":\"INTAKE\",\"mutation_state\":\"COMMITTED\",\"reason\":\"Transition committed under constitutional execution boundary.\",\"reason_code\":\"ADMISSIBLE\",\"to_state\":\"VERIFIED\",\"transition_id\":\"TRX-E8773D\",\"verdict\":\"EXECUTE\",\"workflow_id\":\"OUTBOX-V1.4\"}"
+      }
+    },
+    "ledger_count": 1,
+    "ledger_entries": [
+      {
+        "event_id": "c0d79224-082c-47ea-b37d-c17c89250903",
+        "correlation_id": "TRACE-A06EF813",
+        "entity_id": "OUTBOX-F3_AFTER_LEDGER_APPEND-1786538691552",
+        "from": "INTAKE",
+        "to": "VERIFIED",
+        "actor_id": "outbox-v1.4-proof",
+        "authority_level": "Level_2",
+        "authority_scope": "GENERAL_AUTHORIZATION",
+        "verdict": "EXECUTE",
+        "mutation_state": "COMMITTED",
+        "reason": "Transition committed under constitutional execution boundary.",
+        "reason_code": "ADMISSIBLE",
+        "evidence_id": "EVID-69DBC2",
+        "transition_id": "TRX-E8773D",
+        "business_event_id": "BE-F3_AFTER_LEDGER_APPEND-1786538691552",
+        "workflow_id": "OUTBOX-V1.4",
+        "domain_object_id": "OUTBOX-F3_AFTER_LEDGER_APPEND-1786538691552",
+        "amount": null,
+        "currency": null,
+        "counterparty_id": null,
+        "consequence_domain": "trade_compliance",
+        "previous_hash": "GENESIS",
+        "timestamp": "2026-08-12T12:44:52Z",
+        "hash": "1c671a0a9f969f2cc0155305aa35a5bb63a8f63c1b3abe42484243966b7fb650",
+        "signature": "4f38ba0456adfe55275909f7019c9aecbcf77059a5c666344d5f07d371a1628b5ced58df0cea3e4f424086ee52540c5e28c7c8f3534d1a0fb4fd812f193d8c0b"
+      }
+    ]
+  },
+  "restart_case": {
+    "case": "F5_PROCESS_RESTART",
+    "fault": "AFTER_DB_COMMIT_BEFORE_DISPATCH",
+    "entity_id": "OUTBOX-F5_PROCESS_RESTART-1786538694141",
+    "db": "/Users/alaaatia/pms4u/governance-core/runtime/outbox_v1_4_F5_PROCESS_RESTART_1786538694141.db",
+    "ledger": "/Users/alaaatia/pms4u/governance-core/runtime/test-ledgers/outbox_v1_4_F5_PROCESS_RESTART_1786538694141.jsonl",
+    "http": 500,
+    "response": {
+      "raw": "Internal Server Error"
+    },
+    "db_state": {
+      "governance_authority_nonces": 1,
+      "governance_execution_events": 1,
+      "governance_projection_cache": 1,
+      "governance_ledger_outbox": 1,
+      "projection_state": "VERIFIED",
+      "projection_version": 1,
+      "outbox": {
+        "id": "OUTBOX-2595C78671A24891A77D0D5A6261F7AA",
+        "event_id": "e7c2044d-4c8c-4ef1-b92b-c6d5956b4a42",
+        "status": "PENDING",
+        "attempt_count": 0,
+        "last_error": null,
+        "delivered_at": null,
+        "receipt_payload_json": "{\"actor_id\":\"outbox-v1.4-proof\",\"amount\":null,\"authority_level\":\"Level_2\",\"authority_scope\":\"GENERAL_AUTHORIZATION\",\"business_event_id\":\"BE-F5_PROCESS_RESTART-1786538694141\",\"consequence_domain\":\"trade_compliance\",\"correlation_id\":\"TRACE-9A58AA5B\",\"counterparty_id\":null,\"currency\":null,\"domain_object_id\":\"OUTBOX-F5_PROCESS_RESTART-1786538694141\",\"entity_id\":\"OUTBOX-F5_PROCESS_RESTART-1786538694141\",\"event_id\":\"e7c2044d-4c8c-4ef1-b92b-c6d5956b4a42\",\"evidence_id\":\"EVID-089323\",\"from_state\":\"INTAKE\",\"mutation_state\":\"COMMITTED\",\"reason\":\"Transition committed under constitutional execution boundary.\",\"reason_code\":\"ADMISSIBLE\",\"to_state\":\"VERIFIED\",\"transition_id\":\"TRX-472D1A\",\"verdict\":\"EXECUTE\",\"workflow_id\":\"OUTBOX-V1.4\"}"
+      }
+    },
+    "ledger_count": 0,
+    "ledger_entries": []
+  },
+  "restart_recovery": {
+    "exit_code": 0,
+    "stdout": "{\n  \"selected\": 1,\n  \"delivered\": 1,\n  \"failed\": 0\n}\n",
+    "stderr": "",
+    "db_state": {
+      "governance_authority_nonces": 1,
+      "governance_execution_events": 1,
+      "governance_projection_cache": 1,
+      "governance_ledger_outbox": 1,
+      "projection_state": "VERIFIED",
+      "projection_version": 1,
+      "outbox": {
+        "id": "OUTBOX-2595C78671A24891A77D0D5A6261F7AA",
+        "event_id": "e7c2044d-4c8c-4ef1-b92b-c6d5956b4a42",
+        "status": "DELIVERED",
+        "attempt_count": 1,
+        "last_error": null,
+        "delivered_at": "2026-08-12 12:44:55.473303",
+        "receipt_payload_json": "{\"actor_id\":\"outbox-v1.4-proof\",\"amount\":null,\"authority_level\":\"Level_2\",\"authority_scope\":\"GENERAL_AUTHORIZATION\",\"business_event_id\":\"BE-F5_PROCESS_RESTART-1786538694141\",\"consequence_domain\":\"trade_compliance\",\"correlation_id\":\"TRACE-9A58AA5B\",\"counterparty_id\":null,\"currency\":null,\"domain_object_id\":\"OUTBOX-F5_PROCESS_RESTART-1786538694141\",\"entity_id\":\"OUTBOX-F5_PROCESS_RESTART-1786538694141\",\"event_id\":\"e7c2044d-4c8c-4ef1-b92b-c6d5956b4a42\",\"evidence_id\":\"EVID-089323\",\"from_state\":\"INTAKE\",\"mutation_state\":\"COMMITTED\",\"reason\":\"Transition committed under constitutional execution boundary.\",\"reason_code\":\"ADMISSIBLE\",\"to_state\":\"VERIFIED\",\"transition_id\":\"TRX-472D1A\",\"verdict\":\"EXECUTE\",\"workflow_id\":\"OUTBOX-V1.4\"}"
+      }
+    },
+    "ledger_count": 1,
+    "ledger_entries": [
+      {
+        "event_id": "e7c2044d-4c8c-4ef1-b92b-c6d5956b4a42",
+        "correlation_id": "TRACE-9A58AA5B",
+        "entity_id": "OUTBOX-F5_PROCESS_RESTART-1786538694141",
+        "from": "INTAKE",
+        "to": "VERIFIED",
+        "actor_id": "outbox-v1.4-proof",
+        "authority_level": "Level_2",
+        "authority_scope": "GENERAL_AUTHORIZATION",
+        "verdict": "EXECUTE",
+        "mutation_state": "COMMITTED",
+        "reason": "Transition committed under constitutional execution boundary.",
+        "reason_code": "ADMISSIBLE",
+        "evidence_id": "EVID-089323",
+        "transition_id": "TRX-472D1A",
+        "business_event_id": "BE-F5_PROCESS_RESTART-1786538694141",
+        "workflow_id": "OUTBOX-V1.4",
+        "domain_object_id": "OUTBOX-F5_PROCESS_RESTART-1786538694141",
+        "amount": null,
+        "currency": null,
+        "counterparty_id": null,
+        "consequence_domain": "trade_compliance",
+        "previous_hash": "GENESIS",
+        "timestamp": "2026-08-12T12:44:55Z",
+        "hash": "23e757a214014d4e8e27b4475700297b454c0f2154eb26d5d2ea35794d0ab4df",
+        "signature": "25e1397eb61963cdbe811f0636dc326bda77b51d696c21a69a2e49dc70b0e55fd5475f1c3982a93bcaaee4819abce5f6e8820d89d101d6096f9fadf5ad234803"
+      }
+    ]
+  }
+}

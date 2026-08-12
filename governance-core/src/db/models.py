@@ -1,6 +1,6 @@
 from datetime import datetime
 import uuid
-from sqlalchemy import Column, String, DateTime, Integer
+from sqlalchemy import Column, String, DateTime, Integer, Text
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import declarative_base
 
@@ -107,4 +107,88 @@ class AuthorityNonce(Base):
         DateTime,
         nullable=False,
         default=datetime.utcnow,
+    )
+
+
+class GovernanceLedgerOutbox(Base):
+    """
+    Transactional handoff between committed governance execution state
+    and the external authoritative ledger sink.
+
+    The row is created in the SAME database transaction as:
+      - authority nonce consumption
+      - execution-event persistence
+      - projection mutation
+
+    External ledger delivery occurs only after database commit.
+    """
+
+    __tablename__ = "governance_ledger_outbox"
+
+    id = Column(String(100), primary_key=True)
+
+    event_id = Column(
+        String(100),
+        nullable=False,
+        unique=True,
+        index=True,
+    )
+
+    correlation_id = Column(
+        String(100),
+        nullable=False,
+        index=True,
+    )
+
+    entity_id = Column(
+        String(100),
+        nullable=False,
+        index=True,
+    )
+
+    transition_id = Column(
+        String(100),
+        nullable=False,
+        index=True,
+    )
+
+    receipt_payload_json = Column(
+        Text,
+        nullable=False,
+    )
+
+    receipt_hash = Column(
+        String(64),
+        nullable=False,
+        unique=True,
+        index=True,
+    )
+
+    status = Column(
+        String(32),
+        nullable=False,
+        default="PENDING",
+        index=True,
+    )
+
+    attempt_count = Column(
+        Integer,
+        nullable=False,
+        default=0,
+    )
+
+    last_error = Column(
+        Text,
+        nullable=True,
+    )
+
+    created_at = Column(
+        DateTime,
+        nullable=False,
+        default=datetime.utcnow,
+    )
+
+    delivered_at = Column(
+        DateTime,
+        nullable=True,
     )

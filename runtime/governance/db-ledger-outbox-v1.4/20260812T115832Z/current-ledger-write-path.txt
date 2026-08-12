@@ -1,0 +1,15 @@
+governance-core/src/api/main.py:243:AUTHORITATIVE_LEDGER_PATH = os.environ.get(
+governance-core/src/api/main.py:244:    "AUTHORITATIVE_LEDGER_PATH",
+governance-core/src/api/main.py:276:    _append_authoritative_receipt(
+governance-core/src/api/main.py:310:    ledger_path = ledger_path or AUTHORITATIVE_LEDGER_PATH
+governance-core/src/api/main.py:330:def _append_authoritative_receipt(
+governance-core/src/api/main.py:383:    canonical = json.dumps(base_payload, sort_keys=True, separators=(",", ":"))
+governance-core/src/api/main.py:393:    ledger_path = AUTHORITATIVE_LEDGER_PATH
+governance-core/src/api/main.py:399:        f.write(json.dumps(entry) + "\n")
+governance-core/src/api/main.py:468:    authority_message = json.dumps(
+governance-core/src/api/main.py:617:        _append_authoritative_receipt(
+governance-core/src/api/main.py:640:        _append_authoritative_receipt(
+governance-core/src/api/main.py:665:        _append_authoritative_receipt(
+governance-core/src/api/main.py:748:    _append_authoritative_receipt(
+governance-core/src/api/main.py:981:    ledger_path = AUTHORITATIVE_LEDGER_PATH
+governance-core/src/db/ledger.py:44:        canonical_str = json.dumps(payload, sort_keys=True)

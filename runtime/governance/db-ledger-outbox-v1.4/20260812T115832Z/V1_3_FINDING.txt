@@ -1,0 +1,22 @@
+PMS4U V1.3 established:
+
+DATABASE_TRANSACTIONAL_ATOMICITY=PASS
+
+The following durable database state commits atomically:
+
+authority nonce
++
+execution event
++
+projection mutation
+
+V1.3 also directly observed:
+
+DATABASE_TO_LEDGER_ATOMICITY=NOT_ATOMIC_OBSERVED
+
+Post-commit faults demonstrated that database state could remain committed
+while the external authoritative JSONL ledger contained no corresponding
+receipt.
+
+V1.4 must therefore solve recoverability, not pretend that SQLite + file
+append form one distributed transaction.

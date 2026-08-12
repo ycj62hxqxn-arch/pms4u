@@ -11,7 +11,7 @@ import hashlib
 from datetime import datetime, timezone, timedelta
 
 from .db_session import get_db, engine, init_db
-from src.db.models import Base, ExecutionEvent, ProjectionEntity, AuthorityNonce
+from src.db.models import Base, ExecutionEvent, ProjectionEntity, AuthorityNonce, GovernanceLedgerOutbox
 from src.db.ledger import EventSourcedLedger
 from src.api.websocket_bus import bus
 from governance_sdk.ui_contracts import GovernanceEventUI, ExecutionTraceViewerProps, ConstitutionalEventBusMessage
@@ -325,6 +325,149 @@ def _authoritative_previous_hash(
             if row.get("entity_id") == entity_id and row.get("hash"):
                 last_hash = row.get("hash")
     return last_hash
+
+
+
+# PMS4U_DB_LEDGER_OUTBOX_V1_4
+
+def _ledger_contains_event_id(
+    ledger_path: str,
+    event_id: str,
+) -> bool:
+    """
+    Idempotency check for authoritative ledger delivery.
+
+    A retry after a crash between file append and outbox status update
+    must not append the same event twice.
+    """
+    if not os.path.exists(ledger_path):
+        return False
+
+    with open(ledger_path, "r", encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+
+            if not line:
+                continue
+
+            try:
+                entry = json.loads(line)
+            except Exception:
+                continue
+
+            if str(entry.get("event_id")) == str(event_id):
+                return True
+
+    return False
+
+
+def _dispatch_authoritative_outbox_row(
+    db: Session,
+    outbox: GovernanceLedgerOutbox,
+) -> GovernanceLedgerOutbox:
+    """
+    Deliver one outbox receipt idempotently.
+
+    Durable order:
+
+      1. DB execution + outbox row already committed.
+      2. Detect prior ledger delivery by stable event_id.
+      3. Append authoritative receipt if absent.
+      4. Mark outbox DELIVERED.
+
+    A crash after step 3 and before step 4 is recoverable because
+    step 2 prevents duplicate append during retry.
+    """
+
+    if outbox.status == "DELIVERED":
+        return outbox
+
+    outbox.attempt_count = (outbox.attempt_count or 0) + 1
+    outbox.last_error = None
+
+    payload = json.loads(outbox.receipt_payload_json)
+
+    try:
+        if not _ledger_contains_event_id(
+            AUTHORITATIVE_LEDGER_PATH,
+            outbox.event_id,
+        ):
+            _append_authoritative_receipt(**payload)
+
+        _inject_transaction_fault(
+            "AFTER_LEDGER_APPEND_BEFORE_OUTBOX_DELIVERED"
+        )
+
+        outbox.status = "DELIVERED"
+        outbox.delivered_at = datetime.utcnow()
+        outbox.last_error = None
+
+        db.commit()
+        db.refresh(outbox)
+
+        return outbox
+
+    except TransactionalAtomicityFault:
+        # Intentionally leave the row PENDING for recovery.
+        db.rollback()
+        raise
+
+    except Exception as exc:
+        db.rollback()
+
+        # Record retry state in a fresh DB transaction.
+        fresh = db.execute(
+            select(GovernanceLedgerOutbox).where(
+                GovernanceLedgerOutbox.id == outbox.id
+            )
+        ).scalar_one_or_none()
+
+        if fresh is not None:
+            fresh.status = "FAILED_RETRYABLE"
+            fresh.attempt_count = (fresh.attempt_count or 0) + 1
+            fresh.last_error = str(exc)
+            db.commit()
+
+        raise
+
+
+def dispatch_pending_authoritative_outbox(
+    db: Session,
+    limit: int = 100,
+) -> dict:
+    """
+    Recover and retry pending authoritative ledger deliveries.
+
+    Suitable for startup recovery, explicit runtime recovery,
+    or test harness invocation.
+    """
+
+    rows = db.execute(
+        select(GovernanceLedgerOutbox)
+        .where(
+            GovernanceLedgerOutbox.status.in_(
+                ["PENDING", "FAILED_RETRYABLE"]
+            )
+        )
+        .order_by(GovernanceLedgerOutbox.created_at.asc())
+        .limit(limit)
+    ).scalars().all()
+
+    delivered = 0
+    failed = 0
+
+    for row in rows:
+        try:
+            _dispatch_authoritative_outbox_row(db, row)
+            delivered += 1
+        except Exception:
+            failed += 1
+
+    return {
+        "selected": len(rows),
+        "delivered": delivered,
+        "failed": failed,
+    }
 
 
 def _append_authoritative_receipt(
@@ -722,7 +865,72 @@ def process_execution_request(req: ExecutionRequestSchema, request: Request, db:
 
         _inject_transaction_fault("AFTER_PROJECTION_FLUSH")
 
-        # nonce + execution event + projection become durable together.
+        # --------------------------------------------------------
+        # TRANSACTIONAL OUTBOX INTENT
+        # --------------------------------------------------------
+
+        _inject_transaction_fault("BEFORE_OUTBOX_INSERT")
+
+        outbox_payload = {
+            "event_id": str(event_record.event_id),
+            "evidence_id": event_record.evidence_id,
+            "transition_id": event_record.transition_id,
+            "correlation_id": correlation_id,
+            "entity_id": req.entity_id,
+            "from_state": current_state,
+            "to_state": req.requested_transition,
+            "actor_id": req.actor,
+            "authority_level": authority_level,
+            "authority_scope": "GENERAL_AUTHORIZATION",
+            "verdict": "EXECUTE",
+            "mutation_state": "COMMITTED",
+            "reason": (
+                "Transition committed under constitutional "
+                "execution boundary."
+            ),
+            "reason_code": (
+                req.decision_reason_code or "ADMISSIBLE"
+            ),
+            "business_event_id": req.business_event_id,
+            "workflow_id": req.workflow_id,
+            "domain_object_id": req.domain_object_id,
+            "amount": req.amount,
+            "currency": req.currency,
+            "counterparty_id": req.counterparty_id,
+            "consequence_domain": req.consequence_domain,
+        }
+
+        outbox_payload_json = json.dumps(
+            outbox_payload,
+            sort_keys=True,
+            separators=(",", ":"),
+        )
+
+        outbox_receipt_hash = hashlib.sha256(
+            outbox_payload_json.encode("utf-8")
+        ).hexdigest()
+
+        outbox_record = GovernanceLedgerOutbox(
+            id=f"OUTBOX-{uuid.uuid4().hex.upper()}",
+            event_id=str(event_record.event_id),
+            correlation_id=correlation_id,
+            entity_id=req.entity_id,
+            transition_id=event_record.transition_id,
+            receipt_payload_json=outbox_payload_json,
+            receipt_hash=outbox_receipt_hash,
+            status="PENDING",
+            attempt_count=0,
+        )
+
+        db.add(outbox_record)
+        db.flush()
+
+        _inject_transaction_fault(
+            "AFTER_OUTBOX_FLUSH_BEFORE_DB_COMMIT"
+        )
+
+        # nonce + event + projection + outbox intent
+        # become durable together.
         db.commit()
 
     except TransactionalAtomicityFault as exc:
@@ -741,32 +949,15 @@ def process_execution_request(req: ExecutionRequestSchema, request: Request, db:
     # DATABASE COMMIT HAS SUCCEEDED
     # ------------------------------------------------------------
 
-    _inject_transaction_fault("AFTER_DB_COMMIT")
-    _inject_transaction_fault("BEFORE_LEDGER_APPEND")
+    _inject_transaction_fault(
+        "AFTER_DB_COMMIT_BEFORE_DISPATCH"
+    )
 
-    # External JSONL is intentionally outside the SQLite transaction.
-    _append_authoritative_receipt(
-        event_id=str(event_record.event_id),
-        evidence_id=event_record.evidence_id,
-        transition_id=event_record.transition_id,
-        correlation_id=correlation_id,
-        entity_id=req.entity_id,
-        from_state=current_state,
-        to_state=req.requested_transition,
-        actor_id=req.actor,
-        authority_level=authority_level,
-        authority_scope="GENERAL_AUTHORIZATION",
-        verdict="EXECUTE",
-        mutation_state="COMMITTED",
-        reason="Transition committed under constitutional execution boundary.",
-        reason_code=req.decision_reason_code or "ADMISSIBLE",
-        business_event_id=req.business_event_id,
-        workflow_id=req.workflow_id,
-        domain_object_id=req.domain_object_id,
-        amount=req.amount,
-        currency=req.currency,
-        counterparty_id=req.counterparty_id,
-        consequence_domain=req.consequence_domain,
+    # External authoritative ledger delivery is now mediated by
+    # the durable outbox row committed above.
+    _dispatch_authoritative_outbox_row(
+        db,
+        outbox_record,
     )
 
 
