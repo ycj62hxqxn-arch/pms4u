@@ -1,0 +1,3 @@
+FILE=.github/workflows/deploy.yml
+PUSH_SCOPE=BRANCH_FILTER_PRESENT
+

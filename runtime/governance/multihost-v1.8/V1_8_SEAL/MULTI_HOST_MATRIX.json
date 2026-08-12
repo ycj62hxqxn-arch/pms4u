@@ -1,0 +1,53 @@
+[
+  {
+    "level": 2,
+    "mac_workers": 1,
+    "github_workers": 1,
+    "mac_claimed": 0,
+    "github_claimed": 1,
+    "total_claimed": 1,
+    "mac_delivered": 0,
+    "github_delivered": 1,
+    "total_delivered": 1,
+    "mac_ledger": 0,
+    "github_ledger": 1,
+    "total_ledger": 1,
+    "outbox_status": "DELIVERED",
+    "claimed_by": null,
+    "result": "PASS"
+  },
+  {
+    "level": 8,
+    "mac_workers": 4,
+    "github_workers": 4,
+    "mac_claimed": 1,
+    "github_claimed": 0,
+    "total_claimed": 1,
+    "mac_delivered": 1,
+    "github_delivered": 0,
+    "total_delivered": 1,
+    "mac_ledger": 1,
+    "github_ledger": 0,
+    "total_ledger": 1,
+    "outbox_status": "DELIVERED",
+    "claimed_by": null,
+    "result": "PASS"
+  },
+  {
+    "level": 16,
+    "mac_workers": 8,
+    "github_workers": 8,
+    "mac_claimed": 1,
+    "github_claimed": 0,
+    "total_claimed": 1,
+    "mac_delivered": 1,
+    "github_delivered": 0,
+    "total_delivered": 1,
+    "mac_ledger": 1,
+    "github_ledger": 0,
+    "total_ledger": 1,
+    "outbox_status": "DELIVERED",
+    "claimed_by": null,
+    "result": "PASS"
+  }
+]

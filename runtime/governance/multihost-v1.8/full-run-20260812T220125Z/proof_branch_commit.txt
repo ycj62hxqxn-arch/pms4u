@@ -1,0 +1,4 @@
+6662ece test(governance): run V1.8 Mac GitHub multi-host contention proof
+ .../pms4u-v1-8-multihost-20260812T220125Z.yml      | 100 +++
+ .../multihost-v1.8/v18_multihost_worker_v5.py      | 710 +++++++++++++++++++++
+ 2 files changed, 810 insertions(+)

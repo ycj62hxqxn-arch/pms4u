@@ -1,0 +1,100 @@
+name: PMS4U V1.8 — Mac GitHub Multi-Host Proof
+
+on:
+  push:
+    branches:
+      - proof/v1.8-multihost-20260812T220125Z
+    paths:
+      - .github/workflows/pms4u-v1-8-multihost-20260812T220125Z.yml
+      - runtime/governance/multihost-v1.8/v18_multihost_worker_v5.py
+
+permissions:
+  contents: read
+
+jobs:
+  github-multihost-worker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    env:
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      V18_RUN_ID: v18-20260812T220125Z
+      AUTHORITATIVE_LEDGER_PATH: /tmp/pms4u-v18-bootstrap-ledger.jsonl
+      APP_ENV: test
+      PYTHONPATH: ${{ github.workspace }}/governance-core:${{ github.workspace }}/governance-sdk
+
+    steps:
+      - name: Checkout proof branch
+        uses: actions/checkout@v6
+
+      - name: Runtime identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "GITHUB_HOSTED_RUNNER=YES"
+          echo "RUNNER_NAME=${RUNNER_NAME}"
+          echo "RUNNER_OS=${RUNNER_OS}"
+          echo "RUNNER_ARCH=${RUNNER_ARCH}"
+          echo "GITHUB_RUN_ID=${GITHUB_RUN_ID}"
+
+      - name: Verify database password secret
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "${SUPABASE_DB_PASSWORD:-}" || {
+            echo "SUPABASE_DB_PASSWORD_PRESENT=FAIL"
+            exit 1
+          }
+          echo "SUPABASE_DB_PASSWORD_PRESENT=PASS"
+
+      - name: Install governance runtime dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m pip install --disable-pip-version-check --quiet \
+            sqlalchemy fastapi uvicorn pynacl psycopg2-binary
+          echo "PYTHON_DEPENDENCIES=PASS"
+
+      - name: Compile V1.8 worker
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m py_compile runtime/governance/multihost-v1.8/v18_multihost_worker_v5.py
+          echo "WORKER_COMPILE=PASS"
+
+      - name: Exact GitHub to Supabase auth
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os
+          import psycopg2
+
+          conn = psycopg2.connect(
+              host="aws-0-eu-central-1.pooler.supabase.com",
+              port=5432,
+              dbname="postgres",
+              user="postgres.laqpjkbddcozusftgpqy",
+              password=os.environ["SUPABASE_DB_PASSWORD"],
+              sslmode="require",
+              connect_timeout=15,
+          )
+
+          cur = conn.cursor()
+          cur.execute("SELECT current_database(), current_user")
+          db, user = cur.fetchone()
+          conn.close()
+
+          print("CONNECTED_DATABASE =", db)
+          print("CONNECTED_USER =", user)
+          print("EXACT_GITHUB_AUTH=PASS")
+          PY
+
+      - name: Run GitHub multi-host worker
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/pms4u-v18-github-evidence
+          python3 runtime/governance/multihost-v1.8/v18_multihost_worker_v5.py \
+            --mode github \
+            --evidence-dir /tmp/pms4u-v18-github-evidence

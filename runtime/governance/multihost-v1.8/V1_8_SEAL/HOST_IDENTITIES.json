@@ -1,0 +1,15 @@
+{
+  "mac": {
+    "node": "Alaas-MacBook-Pro.local",
+    "platform": "macOS-26.5.2-arm64-arm-64bit-Mach-O"
+  },
+  "github": {
+    "node": "runnervmvrwv9",
+    "platform": "Linux-6.17.0-1020-azure-x86_64-with-glibc2.39",
+    "runner_os": "Linux",
+    "runner_arch": "X64",
+    "runner_name": "GitHub Actions 1000000133",
+    "github_run_id": "31645179399",
+    "github_run_attempt": "1"
+  }
+}

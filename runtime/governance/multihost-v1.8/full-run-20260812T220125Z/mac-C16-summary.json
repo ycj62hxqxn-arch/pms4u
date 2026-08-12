@@ -1,0 +1,77 @@
+{
+  "host_id": "mac",
+  "level": 16,
+  "workers": 8,
+  "claimed_workers": 1,
+  "delivered_workers": 1,
+  "ledger_count": 1,
+  "outputs": [
+    {
+      "ok": true,
+      "worker_index": 1,
+      "result": {
+        "claimed": false,
+        "delivered": false
+      }
+    },
+    {
+      "ok": true,
+      "worker_index": 7,
+      "result": {
+        "claimed": false,
+        "delivered": false
+      }
+    },
+    {
+      "ok": true,
+      "worker_index": 3,
+      "result": {
+        "claimed": false,
+        "delivered": false
+      }
+    },
+    {
+      "ok": true,
+      "worker_index": 4,
+      "result": {
+        "claimed": false,
+        "delivered": false
+      }
+    },
+    {
+      "ok": true,
+      "worker_index": 6,
+      "result": {
+        "claimed": false,
+        "delivered": false
+      }
+    },
+    {
+      "ok": true,
+      "worker_index": 2,
+      "result": {
+        "claimed": false,
+        "delivered": false
+      }
+    },
+    {
+      "ok": true,
+      "worker_index": 5,
+      "result": {
+        "claimed": false,
+        "delivered": false
+      }
+    },
+    {
+      "ok": true,
+      "worker_index": 0,
+      "result": {
+        "claimed": true,
+        "delivered": true
+      }
+    }
+  ],
+  "node": "Alaas-MacBook-Pro.local",
+  "platform": "macOS-26.5.2-arm64-arm-64bit-Mach-O",
+  "time_utc": "2026-08-12T22:02:58.224394+00:00"
+}

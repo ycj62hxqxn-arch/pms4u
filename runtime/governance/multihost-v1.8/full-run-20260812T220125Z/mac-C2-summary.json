@@ -1,0 +1,21 @@
+{
+  "host_id": "mac",
+  "level": 2,
+  "workers": 1,
+  "claimed_workers": 0,
+  "delivered_workers": 0,
+  "ledger_count": 0,
+  "outputs": [
+    {
+      "ok": true,
+      "worker_index": 0,
+      "result": {
+        "claimed": false,
+        "delivered": false
+      }
+    }
+  ],
+  "node": "Alaas-MacBook-Pro.local",
+  "platform": "macOS-26.5.2-arm64-arm-64bit-Mach-O",
+  "time_utc": "2026-08-12T22:02:19.576086+00:00"
+}
