@@ -1,0 +1,22 @@
+PMS4U V1.7 V3 — MULTI-CONTAINER POSTGRESQL CONTENTION
+
+TEST_TOPOLOGY=Independent Docker worker containers on one physical host
+POSTGRES_BACKEND=PostgreSQL
+
+MULTI_CONTAINER_POSTGRES_CLAIMING=PASS
+
+CANONICAL_LEDGER_IMMUTABLE=PASS
+
+BOUNDARY:
+This run breaks the single-process and single-container boundary.
+All worker containers use independent container/network/process contexts.
+They still share one physical Mac host.
+
+MULTI_HOST_ATOMICITY=UNVERIFIED
+DISTRIBUTED_ATOMICITY=UNVERIFIED
+
+SOURCE_MODIFIED=NO
+COMMIT=NO
+TAG=NO
+PUSH=NO
+DEPLOY=NO

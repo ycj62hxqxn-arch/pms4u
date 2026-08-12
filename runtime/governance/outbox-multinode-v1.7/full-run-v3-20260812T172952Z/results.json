@@ -1,0 +1,174 @@
+[
+  {
+    "level": 2,
+    "delivered_workers": 1,
+    "ledger_count": 1,
+    "state": {
+      "status": "DELIVERED",
+      "claimed_by": null,
+      "claim_token": null,
+      "delivered_at": "2026-08-12T17:30:28.802004"
+    },
+    "pass": true,
+    "workers": [
+      {
+        "rc": 0,
+        "stdout": "{\"delivered\": 1, \"failed\": 0, \"not_claimed\": 0, \"selected\": 1, \"worker_id\": \"NODE-C2-0\"}\n",
+        "stderr": ""
+      },
+      {
+        "rc": 0,
+        "stdout": "{\"delivered\": 0, \"failed\": 0, \"not_claimed\": 1, \"selected\": 1, \"worker_id\": \"NODE-C2-1\"}\n",
+        "stderr": ""
+      }
+    ]
+  },
+  {
+    "level": 8,
+    "delivered_workers": 1,
+    "ledger_count": 1,
+    "state": {
+      "status": "DELIVERED",
+      "claimed_by": null,
+      "claim_token": null,
+      "delivered_at": "2026-08-12T17:30:32.291677"
+    },
+    "pass": true,
+    "workers": [
+      {
+        "rc": 0,
+        "stdout": "{\"delivered\": 0, \"failed\": 0, \"not_claimed\": 0, \"selected\": 0, \"worker_id\": \"NODE-C8-0\"}\n",
+        "stderr": ""
+      },
+      {
+        "rc": 0,
+        "stdout": "{\"delivered\": 1, \"failed\": 0, \"not_claimed\": 0, \"selected\": 1, \"worker_id\": \"NODE-C8-1\"}\n",
+        "stderr": ""
+      },
+      {
+        "rc": 0,
+        "stdout": "{\"delivered\": 0, \"failed\": 0, \"not_claimed\": 0, \"selected\": 0, \"worker_id\": \"NODE-C8-2\"}\n",
+        "stderr": ""
+      },
+      {
+        "rc": 0,
+        "stdout": "{\"delivered\": 0, \"failed\": 0, \"not_claimed\": 0, \"selected\": 0, \"worker_id\": \"NODE-C8-3\"}\n",
+        "stderr": ""
+      },
+      {
+        "rc": 0,
+        "stdout": "{\"delivered\": 0, \"failed\": 0, \"not_claimed\": 0, \"selected\": 0, \"worker_id\": \"NODE-C8-4\"}\n",
+        "stderr": ""
+      },
+      {
+        "rc": 0,
+        "stdout": "{\"delivered\": 0, \"failed\": 0, \"not_claimed\": 0, \"selected\": 0, \"worker_id\": \"NODE-C8-5\"}\n",
+        "stderr": ""
+      },
+      {
+        "rc": 0,
+        "stdout": "{\"delivered\": 0, \"failed\": 0, \"not_claimed\": 0, \"selected\": 0, \"worker_id\": \"NODE-C8-6\"}\n",
+        "stderr": ""
+      },
+      {
+        "rc": 0,
+        "stdout": "{\"delivered\": 0, \"failed\": 0, \"not_claimed\": 0, \"selected\": 0, \"worker_id\": \"NODE-C8-7\"}\n",
+        "stderr": ""
+      }
+    ]
+  },
+  {
+    "level": 16,
+    "delivered_workers": 1,
+    "ledger_count": 1,
+    "state": {
+      "status": "DELIVERED",
+      "claimed_by": null,
+      "claim_token": null,
+      "delivered_at": "2026-08-12T17:30:36.897063"
+    },
+    "pass": true,
+    "workers": [
+      {
+        "rc": 0,
+        "stdout": "{\"delivered\": 1, \"failed\": 0, \"not_claimed\": 0, \"selected\": 1, \"worker_id\": \"NODE-C16-0\"}\n",
+        "stderr": ""
+      },
+      {
+        "rc": 0,
+        "stdout": "{\"delivered\": 0, \"failed\": 0, \"not_claimed\": 0, \"selected\": 0, \"worker_id\": \"NODE-C16-1\"}\n",
+        "stderr": ""
+      },
+      {
+        "rc": 0,
+        "stdout": "{\"delivered\": 0, \"failed\": 0, \"not_claimed\": 0, \"selected\": 0, \"worker_id\": \"NODE-C16-2\"}\n",
+        "stderr": ""
+      },
+      {
+        "rc": 0,
+        "stdout": "{\"delivered\": 0, \"failed\": 0, \"not_claimed\": 0, \"selected\": 0, \"worker_id\": \"NODE-C16-3\"}\n",
+        "stderr": ""
+      },
+      {
+        "rc": 0,
+        "stdout": "{\"delivered\": 0, \"failed\": 0, \"not_claimed\": 0, \"selected\": 0, \"worker_id\": \"NODE-C16-4\"}\n",
+        "stderr": ""
+      },
+      {
+        "rc": 0,
+        "stdout": "{\"delivered\": 0, \"failed\": 0, \"not_claimed\": 0, \"selected\": 0, \"worker_id\": \"NODE-C16-5\"}\n",
+        "stderr": ""
+      },
+      {
+        "rc": 0,
+        "stdout": "{\"delivered\": 0, \"failed\": 0, \"not_claimed\": 0, \"selected\": 0, \"worker_id\": \"NODE-C16-6\"}\n",
+        "stderr": ""
+      },
+      {
+        "rc": 0,
+        "stdout": "{\"delivered\": 0, \"failed\": 0, \"not_claimed\": 0, \"selected\": 0, \"worker_id\": \"NODE-C16-7\"}\n",
+        "stderr": ""
+      },
+      {
+        "rc": 0,
+        "stdout": "{\"delivered\": 0, \"failed\": 0, \"not_claimed\": 0, \"selected\": 0, \"worker_id\": \"NODE-C16-8\"}\n",
+        "stderr": ""
+      },
+      {
+        "rc": 0,
+        "stdout": "{\"delivered\": 0, \"failed\": 0, \"not_claimed\": 0, \"selected\": 0, \"worker_id\": \"NODE-C16-9\"}\n",
+        "stderr": ""
+      },
+      {
+        "rc": 0,
+        "stdout": "{\"delivered\": 0, \"failed\": 0, \"not_claimed\": 0, \"selected\": 0, \"worker_id\": \"NODE-C16-10\"}\n",
+        "stderr": ""
+      },
+      {
+        "rc": 0,
+        "stdout": "{\"delivered\": 0, \"failed\": 0, \"not_claimed\": 0, \"selected\": 0, \"worker_id\": \"NODE-C16-11\"}\n",
+        "stderr": ""
+      },
+      {
+        "rc": 0,
+        "stdout": "{\"delivered\": 0, \"failed\": 0, \"not_claimed\": 0, \"selected\": 0, \"worker_id\": \"NODE-C16-12\"}\n",
+        "stderr": ""
+      },
+      {
+        "rc": 0,
+        "stdout": "{\"delivered\": 0, \"failed\": 0, \"not_claimed\": 0, \"selected\": 0, \"worker_id\": \"NODE-C16-13\"}\n",
+        "stderr": ""
+      },
+      {
+        "rc": 0,
+        "stdout": "{\"delivered\": 0, \"failed\": 0, \"not_claimed\": 0, \"selected\": 0, \"worker_id\": \"NODE-C16-14\"}\n",
+        "stderr": ""
+      },
+      {
+        "rc": 0,
+        "stdout": "{\"delivered\": 0, \"failed\": 0, \"not_claimed\": 0, \"selected\": 0, \"worker_id\": \"NODE-C16-15\"}\n",
+        "stderr": ""
+      }
+    ]
+  }
+]

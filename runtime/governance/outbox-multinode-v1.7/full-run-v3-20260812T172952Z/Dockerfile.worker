@@ -1,0 +1,12 @@
+FROM python:3.12-slim
+
+RUN pip install --no-cache-dir \
+    sqlalchemy \
+    fastapi \
+    uvicorn \
+    pynacl \
+    "psycopg[binary]>=3,<4"
+
+WORKDIR /workspace/governance-core
+
+ENV PYTHONPATH=/workspace/governance-core:/workspace/governance-sdk
