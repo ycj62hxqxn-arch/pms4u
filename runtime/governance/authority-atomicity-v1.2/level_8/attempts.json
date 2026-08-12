@@ -1,0 +1,81 @@
+[
+  {
+    "finished_ns": 1786533951273759000,
+    "http_status": 409,
+    "response": {
+      "detail": "AUTHORITY_REQUEST_REPLAY"
+    },
+    "started_ns": 1786533951211882000,
+    "worker_id": 1
+  },
+  {
+    "finished_ns": 1786533951241200000,
+    "http_status": 201,
+    "response": {
+      "approved": true,
+      "authority_signature": "4884bfa53634825285d659f2e9c6a4d8bdedd9636e0bcd3e636bc9c818658dbdd4fb2cfb27fa7ae7f6428485a7a1e7b93101523265b9f3aacc4352be5425d50c",
+      "correlation_id": "TRACE-02941738",
+      "event_hash": "e4e89eeaaf309aba46fd706496e25ed22fdd69e46c4b4ad9dbc1d67e44853921",
+      "evidence_id": "EVID-2C7A65",
+      "projection_version": 1,
+      "timestamp": "2026-08-12T11:25:51.233716Z",
+      "transition": "VERIFIED"
+    },
+    "started_ns": 1786533951212025000,
+    "worker_id": 3
+  },
+  {
+    "finished_ns": 1786533951238749000,
+    "http_status": 409,
+    "response": {
+      "detail": "AUTHORITY_REQUEST_REPLAY"
+    },
+    "started_ns": 1786533951212120000,
+    "worker_id": 4
+  },
+  {
+    "finished_ns": 1786533951254796000,
+    "http_status": 409,
+    "response": {
+      "detail": "AUTHORITY_REQUEST_REPLAY"
+    },
+    "started_ns": 1786533951212225000,
+    "worker_id": 2
+  },
+  {
+    "finished_ns": 1786533951242789000,
+    "http_status": 409,
+    "response": {
+      "detail": "AUTHORITY_REQUEST_REPLAY"
+    },
+    "started_ns": 1786533951212310000,
+    "worker_id": 8
+  },
+  {
+    "finished_ns": 1786533951242233000,
+    "http_status": 409,
+    "response": {
+      "detail": "AUTHORITY_REQUEST_REPLAY"
+    },
+    "started_ns": 1786533951212374000,
+    "worker_id": 6
+  },
+  {
+    "finished_ns": 1786533951271584000,
+    "http_status": 409,
+    "response": {
+      "detail": "AUTHORITY_REQUEST_REPLAY"
+    },
+    "started_ns": 1786533951212437000,
+    "worker_id": 7
+  },
+  {
+    "finished_ns": 1786533951255336000,
+    "http_status": 409,
+    "response": {
+      "detail": "AUTHORITY_REQUEST_REPLAY"
+    },
+    "started_ns": 1786533951212494000,
+    "worker_id": 5
+  }
+]

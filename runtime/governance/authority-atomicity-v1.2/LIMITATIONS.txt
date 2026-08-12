@@ -1,0 +1,8 @@
+Concurrency proof is single-process and SQLite-backed; distributed atomicity is not demonstrated.
+Concurrent replay resistance under multi-node or cross-process contention is not proven.
+Crash-rollback atomicity across file append and database commit is not fully demonstrated.
+Bootstrap signing authority remains deterministic/hard-coded.
+Signer registry remains in-memory/bootstrap.
+Production key custody is not demonstrated.
+Clock trust / trusted time source is not demonstrated.
+Key rotation/revocation persistence is not demonstrated.

@@ -1,0 +1,3 @@
+84d5f8f643a78135bbb153ab716b50c6811f0f52a9b53881089971db9a2ba431  governance-core/src/api/main.py
+57f0d06a6497078bd09b18d699fdb0ebb006c06b2ed339e642f657589ccb0a49  governance-core/src/api/db_session.py
+30defc5f949b7b7040eb42132c78aed7c3cad553cd541392769b1937a9222604  governance-core/src/db/models.py

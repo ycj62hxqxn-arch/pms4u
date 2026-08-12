@@ -1,0 +1,16 @@
+{
+  "finished_ns": 1786533951241200000,
+  "http_status": 201,
+  "response": {
+    "approved": true,
+    "authority_signature": "4884bfa53634825285d659f2e9c6a4d8bdedd9636e0bcd3e636bc9c818658dbdd4fb2cfb27fa7ae7f6428485a7a1e7b93101523265b9f3aacc4352be5425d50c",
+    "correlation_id": "TRACE-02941738",
+    "event_hash": "e4e89eeaaf309aba46fd706496e25ed22fdd69e46c4b4ad9dbc1d67e44853921",
+    "evidence_id": "EVID-2C7A65",
+    "projection_version": 1,
+    "timestamp": "2026-08-12T11:25:51.233716Z",
+    "transition": "VERIFIED"
+  },
+  "started_ns": 1786533951212025000,
+  "worker_id": 3
+}

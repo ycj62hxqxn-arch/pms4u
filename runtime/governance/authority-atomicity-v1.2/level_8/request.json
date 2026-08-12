@@ -1,0 +1,21 @@
+{
+  "actor": "atomicity-proof-runner",
+  "amount": 12500.0,
+  "authority_expires_at": "2026-08-12T11:30:50Z",
+  "authority_issued_at": "2026-08-12T11:25:20Z",
+  "authority_nonce": "ATOMICITY-NONCE-8",
+  "authority_public_key_id": "gov_pk_23bc54912c1e",
+  "authority_signature": "d4493776e619a96f2ded484636e5c6bd76775169503a30a443cb895d53be646aa1a0a6cd7c16bc0c7da039398d28ecb5438bee42f9fbfee3f577f8bc5a8d5d01",
+  "authority_token": null,
+  "business_event_id": "BE-ATOMICITY-REQ-8",
+  "consequence_domain": "ATOMICITY_TEST",
+  "counterparty_id": "ATOMICITY-COUNTERPARTY",
+  "currency": "EUR",
+  "decision_reason_code": null,
+  "domain_object_id": "ATOMICITY-ENTITY-8",
+  "entity_id": "ATOMICITY-ENTITY-8",
+  "reason": "concurrent single execution proof for ATOMICITY-ENTITY-8",
+  "request_id": "ATOMICITY-REQ-8",
+  "requested_transition": "VERIFIED",
+  "workflow_id": "WF-PMS4U-ATOMICITY-V1.2"
+}

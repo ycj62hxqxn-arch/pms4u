@@ -1,0 +1,27 @@
+[
+  {
+    "finished_ns": 1786533950490888000,
+    "http_status": 409,
+    "response": {
+      "detail": "AUTHORITY_REQUEST_REPLAY"
+    },
+    "started_ns": 1786533950459986000,
+    "worker_id": 1
+  },
+  {
+    "finished_ns": 1786533950491433000,
+    "http_status": 201,
+    "response": {
+      "approved": true,
+      "authority_signature": "0e7438fb999137cf057824f5b4e56b9b192bd7e421c25aa0e88294bfb596eca2a62e94bc1fc88f53cdcdde2da8ea0de1060c11c27ed397cf2d18e15c94b6720b",
+      "correlation_id": "TRACE-0169FAD3",
+      "event_hash": "520d040e81b3aec5863d81e83b36920d5ab51d44692676b097f00536cda5883d",
+      "evidence_id": "EVID-8CA626",
+      "projection_version": 1,
+      "timestamp": "2026-08-12T11:25:50.483682Z",
+      "transition": "VERIFIED"
+    },
+    "started_ns": 1786533950460216000,
+    "worker_id": 2
+  }
+]

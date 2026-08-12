@@ -1,0 +1,11 @@
+{
+  "business_state_transitions": 1,
+  "canonical_ledger_unchanged": true,
+  "deny_count": 7,
+  "execution_events_created": 1,
+  "ledger_events": 8,
+  "level": 8,
+  "nonce_rows_created": 1,
+  "request_id_rows_created_or_represented": 1,
+  "success_count": 1
+}

@@ -1,0 +1,5 @@
+Isolated SQLite databases were used per concurrency level.
+Each level used a fresh db_path and ledger_path.
+C2: db=/Users/alaaatia/pms4u/governance-core/runtime/atomicity_v1_2_level_2.db counts={"governance_authority_nonces": 1, "governance_execution_events": 1, "governance_projection_cache": 1} projection=VERIFIED/1
+C8: db=/Users/alaaatia/pms4u/governance-core/runtime/atomicity_v1_2_level_8.db counts={"governance_authority_nonces": 1, "governance_execution_events": 1, "governance_projection_cache": 1} projection=VERIFIED/1
+C32: db=/Users/alaaatia/pms4u/governance-core/runtime/atomicity_v1_2_level_32.db counts={"governance_authority_nonces": 1, "governance_execution_events": 1, "governance_projection_cache": 1} projection=VERIFIED/1

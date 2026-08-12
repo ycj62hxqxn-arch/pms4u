@@ -1,0 +1,4 @@
+Isolated authoritative ledgers were used per concurrency level.
+C2: ledger=/Users/alaaatia/pms4u/governance-core/runtime/test-ledgers/atomicity_v1_2_level_2.jsonl count=2 sha256=84178221b94c8561c686d8d9bfb7bf9b2b4d6adf1410c7b56a2c509fdaf09b9f
+C8: ledger=/Users/alaaatia/pms4u/governance-core/runtime/test-ledgers/atomicity_v1_2_level_8.jsonl count=8 sha256=6df3ab1ff3a3fb6ca3ebb56a5560996a4026db515c1be201243e53c89064dfea
+C32: ledger=/Users/alaaatia/pms4u/governance-core/runtime/test-ledgers/atomicity_v1_2_level_32.jsonl count=32 sha256=00c7d76443138d44ab1a8d47e5da0bf608656e4204564823d2d9865fb622837d

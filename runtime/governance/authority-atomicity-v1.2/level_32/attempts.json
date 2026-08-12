@@ -1,0 +1,297 @@
+[
+  {
+    "finished_ns": 1786533951999588000,
+    "http_status": 409,
+    "response": {
+      "detail": "AUTHORITY_REQUEST_REPLAY"
+    },
+    "started_ns": 1786533951939905000,
+    "worker_id": 4
+  },
+  {
+    "finished_ns": 1786533951993799000,
+    "http_status": 409,
+    "response": {
+      "detail": "AUTHORITY_REQUEST_REPLAY"
+    },
+    "started_ns": 1786533951940082000,
+    "worker_id": 2
+  },
+  {
+    "finished_ns": 1786533952008269000,
+    "http_status": 409,
+    "response": {
+      "detail": "AUTHORITY_REQUEST_REPLAY"
+    },
+    "started_ns": 1786533951940214000,
+    "worker_id": 10
+  },
+  {
+    "finished_ns": 1786533951990226000,
+    "http_status": 409,
+    "response": {
+      "detail": "AUTHORITY_REQUEST_REPLAY"
+    },
+    "started_ns": 1786533951940308000,
+    "worker_id": 9
+  },
+  {
+    "finished_ns": 1786533952039721000,
+    "http_status": 409,
+    "response": {
+      "detail": "AUTHORITY_REQUEST_REPLAY"
+    },
+    "started_ns": 1786533951940382000,
+    "worker_id": 6
+  },
+  {
+    "finished_ns": 1786533952014458000,
+    "http_status": 409,
+    "response": {
+      "detail": "AUTHORITY_REQUEST_REPLAY"
+    },
+    "started_ns": 1786533951940465000,
+    "worker_id": 18
+  },
+  {
+    "finished_ns": 1786533952010524000,
+    "http_status": 409,
+    "response": {
+      "detail": "AUTHORITY_REQUEST_REPLAY"
+    },
+    "started_ns": 1786533951940543000,
+    "worker_id": 22
+  },
+  {
+    "finished_ns": 1786533952001906000,
+    "http_status": 409,
+    "response": {
+      "detail": "AUTHORITY_REQUEST_REPLAY"
+    },
+    "started_ns": 1786533951940617000,
+    "worker_id": 24
+  },
+  {
+    "finished_ns": 1786533951996666000,
+    "http_status": 409,
+    "response": {
+      "detail": "AUTHORITY_REQUEST_REPLAY"
+    },
+    "started_ns": 1786533951940930000,
+    "worker_id": 3
+  },
+  {
+    "finished_ns": 1786533952005355000,
+    "http_status": 409,
+    "response": {
+      "detail": "AUTHORITY_REQUEST_REPLAY"
+    },
+    "started_ns": 1786533951941055000,
+    "worker_id": 1
+  },
+  {
+    "finished_ns": 1786533952002492000,
+    "http_status": 201,
+    "response": {
+      "approved": true,
+      "authority_signature": "06ecc53a51404920294d4b5347d1c2693d00e0e85451807aa1c9e092144192414fc76fbecf411d1733cf27f91becb7284f260c36c4a8096d566cb41a96d4810a",
+      "correlation_id": "TRACE-AE209F84",
+      "event_hash": "be81cf994111e758dcefc5df3882f455aef156102d32d0756e76e086b7b1130b",
+      "evidence_id": "EVID-DFAAE5",
+      "projection_version": 1,
+      "timestamp": "2026-08-12T11:25:51.977157Z",
+      "transition": "VERIFIED"
+    },
+    "started_ns": 1786533951941126000,
+    "worker_id": 16
+  },
+  {
+    "finished_ns": 1786533952004353000,
+    "http_status": 409,
+    "response": {
+      "detail": "AUTHORITY_REQUEST_REPLAY"
+    },
+    "started_ns": 1786533951941214000,
+    "worker_id": 29
+  },
+  {
+    "finished_ns": 1786533952000728000,
+    "http_status": 409,
+    "response": {
+      "detail": "AUTHORITY_REQUEST_REPLAY"
+    },
+    "started_ns": 1786533951941263000,
+    "worker_id": 14
+  },
+  {
+    "finished_ns": 1786533952000687000,
+    "http_status": 409,
+    "response": {
+      "detail": "AUTHORITY_REQUEST_REPLAY"
+    },
+    "started_ns": 1786533951941328000,
+    "worker_id": 19
+  },
+  {
+    "finished_ns": 1786533952001689000,
+    "http_status": 409,
+    "response": {
+      "detail": "AUTHORITY_REQUEST_REPLAY"
+    },
+    "started_ns": 1786533951941383000,
+    "worker_id": 11
+  },
+  {
+    "finished_ns": 1786533951999509000,
+    "http_status": 409,
+    "response": {
+      "detail": "AUTHORITY_REQUEST_REPLAY"
+    },
+    "started_ns": 1786533951941444000,
+    "worker_id": 17
+  },
+  {
+    "finished_ns": 1786533952004183000,
+    "http_status": 409,
+    "response": {
+      "detail": "AUTHORITY_REQUEST_REPLAY"
+    },
+    "started_ns": 1786533951941529000,
+    "worker_id": 21
+  },
+  {
+    "finished_ns": 1786533952003995000,
+    "http_status": 409,
+    "response": {
+      "detail": "AUTHORITY_REQUEST_REPLAY"
+    },
+    "started_ns": 1786533951941596000,
+    "worker_id": 12
+  },
+  {
+    "finished_ns": 1786533952005099000,
+    "http_status": 409,
+    "response": {
+      "detail": "AUTHORITY_REQUEST_REPLAY"
+    },
+    "started_ns": 1786533951941657000,
+    "worker_id": 31
+  },
+  {
+    "finished_ns": 1786533952015088000,
+    "http_status": 409,
+    "response": {
+      "detail": "AUTHORITY_REQUEST_REPLAY"
+    },
+    "started_ns": 1786533951941711000,
+    "worker_id": 5
+  },
+  {
+    "finished_ns": 1786533952013770000,
+    "http_status": 409,
+    "response": {
+      "detail": "AUTHORITY_REQUEST_REPLAY"
+    },
+    "started_ns": 1786533951941774000,
+    "worker_id": 20
+  },
+  {
+    "finished_ns": 1786533952004658000,
+    "http_status": 409,
+    "response": {
+      "detail": "AUTHORITY_REQUEST_REPLAY"
+    },
+    "started_ns": 1786533951941828000,
+    "worker_id": 28
+  },
+  {
+    "finished_ns": 1786533951994178000,
+    "http_status": 409,
+    "response": {
+      "detail": "AUTHORITY_REQUEST_REPLAY"
+    },
+    "started_ns": 1786533951941879000,
+    "worker_id": 7
+  },
+  {
+    "finished_ns": 1786533951996731000,
+    "http_status": 409,
+    "response": {
+      "detail": "AUTHORITY_REQUEST_REPLAY"
+    },
+    "started_ns": 1786533951941937000,
+    "worker_id": 8
+  },
+  {
+    "finished_ns": 1786533952002270000,
+    "http_status": 409,
+    "response": {
+      "detail": "AUTHORITY_REQUEST_REPLAY"
+    },
+    "started_ns": 1786533951942000000,
+    "worker_id": 13
+  },
+  {
+    "finished_ns": 1786533952001746000,
+    "http_status": 409,
+    "response": {
+      "detail": "AUTHORITY_REQUEST_REPLAY"
+    },
+    "started_ns": 1786533951942136000,
+    "worker_id": 26
+  },
+  {
+    "finished_ns": 1786533952003678000,
+    "http_status": 409,
+    "response": {
+      "detail": "AUTHORITY_REQUEST_REPLAY"
+    },
+    "started_ns": 1786533951942204000,
+    "worker_id": 32
+  },
+  {
+    "finished_ns": 1786533952003428000,
+    "http_status": 409,
+    "response": {
+      "detail": "AUTHORITY_REQUEST_REPLAY"
+    },
+    "started_ns": 1786533951942282000,
+    "worker_id": 15
+  },
+  {
+    "finished_ns": 1786533951999842000,
+    "http_status": 409,
+    "response": {
+      "detail": "AUTHORITY_REQUEST_REPLAY"
+    },
+    "started_ns": 1786533951942411000,
+    "worker_id": 25
+  },
+  {
+    "finished_ns": 1786533952003393000,
+    "http_status": 409,
+    "response": {
+      "detail": "AUTHORITY_REQUEST_REPLAY"
+    },
+    "started_ns": 1786533951942490000,
+    "worker_id": 23
+  },
+  {
+    "finished_ns": 1786533952006688000,
+    "http_status": 409,
+    "response": {
+      "detail": "AUTHORITY_REQUEST_REPLAY"
+    },
+    "started_ns": 1786533951942606000,
+    "worker_id": 27
+  },
+  {
+    "finished_ns": 1786533951998988000,
+    "http_status": 409,
+    "response": {
+      "detail": "AUTHORITY_REQUEST_REPLAY"
+    },
+    "started_ns": 1786533951943054000,
+    "worker_id": 30
+  }
+]

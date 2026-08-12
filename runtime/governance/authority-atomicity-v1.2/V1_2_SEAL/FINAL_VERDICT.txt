@@ -1,0 +1,58 @@
+PMS4U AUTHORITY ATOMICITY V1.2
+
+CONCURRENT_SINGLE_EXECUTION=PASS
+
+C2:
+1 successful execution
+1 denied replay
+1 execution event
+1 nonce row
+1 request-id representation
+1 business-state transition
+
+C8:
+1 successful execution
+7 denied replays
+1 execution event
+1 nonce row
+1 request-id representation
+1 business-state transition
+
+C32:
+1 successful execution
+31 denied replays
+1 execution event
+1 nonce row
+1 request-id representation
+1 business-state transition
+
+HTTP arbitration:
+accepted execution = 201
+duplicate/replayed execution = 409
+
+CANONICAL_LEDGER_IMMUTABLE=PASS
+
+Preserved V1.1 properties:
+OLD_SUPER_PREFIX_BYPASS=CLOSED
+UNKNOWN_SIGNER=DENIED
+BAD_SIGNATURE=DENIED
+EXPIRED_AUTHORITY=DENIED
+FUTURE_AUTHORITY=DENIED
+NONCE_REPLAY=DENIED
+REQUEST_REPLAY=DENIED
+VALID_SIGNED_FRESH_AUTHORITY=ACCEPTED
+STATE_TRANSITION_ENFORCEMENT=PASS
+SIGNER_SCOPE_ENFORCEMENT=PASS
+CRYPTOGRAPHIC_AUTHORITY_VERIFICATION=PASS
+PERSISTENT_REPLAY_PROTECTION=PASS
+PROJECTION_REPLAY_INTEGRITY=PASS
+LEDGER_SIGNATURE_VERIFICATION=PASS
+
+BOUNDARY OF CLAIM:
+
+CONCURRENT_SINGLE_EXECUTION=PASS
+TRANSACTIONAL_ATOMICITY=UNVERIFIED
+MULTI_PROCESS_ATOMICITY=UNVERIFIED
+DISTRIBUTED_ATOMICITY=UNVERIFIED
+
+No production-readiness claim is made by this proof.
