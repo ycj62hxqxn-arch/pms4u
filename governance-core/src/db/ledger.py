@@ -10,7 +10,18 @@ class EventSourcedLedger:
     def __init__(self, db_session: Session):
         self.db = db_session
 
-    def append_event(self, entity_id: str, previous_state: str, next_state: str, actor_id: str, authority_level: str, evidence_id: str, transition_id: str):
+    def append_event(
+        self,
+        entity_id: str,
+        previous_state: str,
+        next_state: str,
+        actor_id: str,
+        authority_level: str,
+        evidence_id: str,
+        transition_id: str,
+        *,
+        commit: bool = True,
+    ):
         # 1. Fetch previous hash
         prev_event = self.db.query(ExecutionEvent).filter_by(entity_id=entity_id).order_by(ExecutionEvent.created_at.desc()).first()
         prev_hash = prev_event.event_hash if prev_event else "GENESIS"
@@ -54,7 +65,12 @@ class EventSourcedLedger:
         )
 
         self.db.add(new_event)
-        self.db.commit()
+
+        if commit:
+            self.db.commit()
+        else:
+            self.db.flush()
+
         self.db.refresh(new_event)
-        
+
         return new_event

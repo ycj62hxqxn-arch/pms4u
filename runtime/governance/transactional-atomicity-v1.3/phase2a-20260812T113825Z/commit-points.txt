@@ -1,0 +1,7 @@
+governance-core/src/api/main.py:549:        db.flush()
+governance-core/src/api/main.py:551:        db.rollback()
+governance-core/src/db/ledger.py:57:        self.db.commit()
+governance-core/src/runtime/projection_rebuilder.py:44:        self.db.commit()
+governance-core/src/runtime/projection_rebuilder.py:78:                self.db.commit()
+governance-core/src/runtime/projection_rebuilder.py:152:        self.db.commit()
+governance-core/src/runtime/projection_rebuilder.py:170:        self.db.commit()

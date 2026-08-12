@@ -1,0 +1,80 @@
+
+--- around line 251 ---
+  248:     reason: str,
+  249:     reason_code: str,
+  250: ) -> None:
+  251:     _append_authoritative_receipt(
+  252:         correlation_id=correlation_id,
+  253:         entity_id=req.entity_id,
+  254:         from_state="UNKNOWN",
+  255:         to_state=str(req.requested_transition),
+
+--- around line 305 ---
+  302:     return last_hash
+  303: 
+  304: 
+  305: def _append_authoritative_receipt(
+  306:     *,
+  307:     correlation_id: str,
+  308:     entity_id: str,
+  309:     from_state: str,
+
+--- around line 549 ---
+  546: 
+  547:     try:
+  548:         db.add(nonce_record)
+  549:         db.flush()
+  550:     except IntegrityError as exc:
+  551:         db.rollback()
+  552:         status_code, reason_code = _classify_nonce_integrity_error(exc)
+  553:         _authority_deny(
+
+--- around line 551 ---
+  548:         db.add(nonce_record)
+  549:         db.flush()
+  550:     except IntegrityError as exc:
+  551:         db.rollback()
+  552:         status_code, reason_code = _classify_nonce_integrity_error(exc)
+  553:         _authority_deny(
+  554:             correlation_id=correlation_id,
+  555:             req=req,
+
+--- around line 580 ---
+  577:     try:
+  578:         next_enum = HuntState(req.requested_transition)
+  579:     except ValueError:
+  580:         _append_authoritative_receipt(
+  581:             correlation_id=correlation_id,
+  582:             entity_id=req.entity_id,
+  583:             from_state=current_state,
+  584:             to_state=str(req.requested_transition),
+
+--- around line 603 ---
+  600:         raise HTTPException(status_code=400, detail="Invalid target state requested")
+  601:         
+  602:     if current_enum and next_enum not in ALLOWED_TRANSITIONS.get(current_enum, []):
+  603:         _append_authoritative_receipt(
+  604:             correlation_id=correlation_id,
+  605:             entity_id=req.entity_id,
+  606:             from_state=current_state,
+  607:             to_state=req.requested_transition,
+
+--- around line 628 ---
+  625:     # 2b. Constitutional Authority Scope Enforcement
+  626:     scope_policy = AUTHORITY_SCOPES.get(next_enum)
+  627:     if scope_policy and authority_level != scope_policy["min_level"]:
+  628:         _append_authoritative_receipt(
+  629:             correlation_id=correlation_id,
+  630:             entity_id=req.entity_id,
+  631:             from_state=current_state,
+  632:             to_state=req.requested_transition,
+
+--- around line 667 ---
+  664:     event_record = ledger.append_event(**event_payload)
+  665: 
+  666:     # APPEND TO JSONL FOR IMMUTABLE EVENT LINEAGE
+  667:     _append_authoritative_receipt(
+  668:         event_id=str(event_record.event_id),
+  669:         evidence_id=event_record.evidence_id,
+  670:         transition_id=event_record.transition_id,
+  671:         correlation_id=correlation_id,

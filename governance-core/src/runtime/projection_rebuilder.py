@@ -25,7 +25,13 @@ class ProjectionRebuilder:
                 return None
         return None
 
-    def _upsert_projection(self, entity_id: str, snapshot: dict):
+    def _upsert_projection(
+        self,
+        entity_id: str,
+        snapshot: dict,
+        *,
+        commit: bool = True,
+    ):
         projection = self.db.query(ProjectionEntity).filter_by(entity_id=entity_id).first()
         projected_at = self._parse_timestamp(snapshot.get("updated_at") or snapshot.get("last_updated"))
 
@@ -41,11 +47,20 @@ class ProjectionRebuilder:
         projection.last_updated = projected_at
         projection.updated_at = projected_at
 
-        self.db.commit()
+        if commit:
+            self.db.commit()
+        else:
+            self.db.flush()
+
         self.db.refresh(projection)
         return projection
 
-    def apply_committed_event(self, event_record):
+    def apply_committed_event(
+        self,
+        event_record,
+        *,
+        commit: bool = True,
+    ):
         """
         Update the live projection immediately after a ledger commit.
         This keeps the read model in step with the authoritative event stream.
@@ -64,7 +79,11 @@ class ProjectionRebuilder:
             "last_evidence_id": event_record.evidence_id,
         }
 
-        return self._upsert_projection(event_record.entity_id, snapshot)
+        return self._upsert_projection(
+            event_record.entity_id,
+            snapshot,
+            commit=commit,
+        )
 
     def rebuild_projection_for_entity(self, entity_id: str):
         """

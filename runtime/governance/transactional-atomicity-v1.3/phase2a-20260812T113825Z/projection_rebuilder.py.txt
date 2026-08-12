@@ -1,0 +1,172 @@
+     1	from sqlalchemy.orm import Session
+     2	from src.db.models import ProjectionEntity
+     3	from .replay_engine import ReplayEngine
+     4	import logging
+     5	from datetime import datetime
+     6	
+     7	logging.basicConfig(level=logging.INFO)
+     8	
+     9	class ProjectionRebuilder:
+    10	    def __init__(self, db_session: Session, replay_engine: ReplayEngine):
+    11	        self.db = db_session
+    12	        self.replay = replay_engine
+    13	
+    14	    @staticmethod
+    15	    def _parse_timestamp(value):
+    16	        if value is None:
+    17	            return None
+    18	        if isinstance(value, datetime):
+    19	            return value
+    20	        if isinstance(value, str):
+    21	            normalized = value[:-1] if value.endswith("Z") else value
+    22	            try:
+    23	                return datetime.fromisoformat(normalized)
+    24	            except ValueError:
+    25	                return None
+    26	        return None
+    27	
+    28	    def _upsert_projection(self, entity_id: str, snapshot: dict):
+    29	        projection = self.db.query(ProjectionEntity).filter_by(entity_id=entity_id).first()
+    30	        projected_at = self._parse_timestamp(snapshot.get("updated_at") or snapshot.get("last_updated"))
+    31	
+    32	        if projection is None:
+    33	            projection = ProjectionEntity(entity_id=entity_id)
+    34	            self.db.add(projection)
+    35	
+    36	        projection.current_state = snapshot["state"]
+    37	        projection.projection_version = snapshot["version"]
+    38	        projection.last_event_hash = snapshot.get("last_event_hash") or snapshot.get("last_hash")
+    39	        projection.last_transition_id = snapshot.get("last_transition_id")
+    40	        projection.last_evidence_id = snapshot.get("last_evidence_id")
+    41	        projection.last_updated = projected_at
+    42	        projection.updated_at = projected_at
+    43	
+    44	        self.db.commit()
+    45	        self.db.refresh(projection)
+    46	        return projection
+    47	
+    48	    def apply_committed_event(self, event_record):
+    49	        """
+    50	        Update the live projection immediately after a ledger commit.
+    51	        This keeps the read model in step with the authoritative event stream.
+    52	        """
+    53	        projection = self.db.query(ProjectionEntity).filter_by(entity_id=event_record.entity_id).first()
+    54	        next_version = (projection.projection_version if projection else 0) + 1
+    55	
+    56	        snapshot = {
+    57	            "state": event_record.next_state,
+    58	            "version": next_version,
+    59	            "last_updated": event_record.created_at,
+    60	            "updated_at": event_record.created_at,
+    61	            "last_hash": event_record.event_hash,
+    62	            "last_event_hash": event_record.event_hash,
+    63	            "last_transition_id": event_record.transition_id,
+    64	            "last_evidence_id": event_record.evidence_id,
+    65	        }
+    66	
+    67	        return self._upsert_projection(event_record.entity_id, snapshot)
+    68	
+    69	    def rebuild_projection_for_entity(self, entity_id: str):
+    70	        """
+    71	        Rebuild a single entity projection from the immutable ledger truth.
+    72	        """
+    73	        snapshot = self.replay.replay_entity(entity_id)
+    74	        if not snapshot:
+    75	            projection = self.db.query(ProjectionEntity).filter_by(entity_id=entity_id).first()
+    76	            if projection is not None:
+    77	                self.db.delete(projection)
+    78	                self.db.commit()
+    79	            return None
+    80	
+    81	        return self._upsert_projection(entity_id, snapshot)
+    82	
+    83	    def detect_divergence(self) -> list:
+    84	        """
+    85	        Compare the existing DB projection cache with the replay truth.
+    86	        Returns a list of divergences.
+    87	        """
+    88	        reconstructed = self.replay.replay_all()
+    89	        
+    90	        divergences = []
+    91	        
+    92	        all_db_entities = {
+    93	            ent.entity_id: ent for ent in self.db.query(ProjectionEntity).all()
+    94	        }
+    95	
+    96	        # Check ledger truth against DB
+    97	        for entity_id, truth in reconstructed.items():
+    98	            db_entity = all_db_entities.get(entity_id)
+    99	            if not db_entity:
+   100	                divergences.append({
+   101	                    "entity_id": entity_id, 
+   102	                    "issue": "Missing in projection cache", 
+   103	                    "expected": truth["state"]
+   104	                })
+   105	            else:
+   106	                expected_version = truth.get("version")
+   107	                expected_last_hash = truth.get("last_event_hash") or truth.get("last_hash")
+   108	                expected_transition_id = truth.get("last_transition_id")
+   109	                expected_evidence_id = truth.get("last_evidence_id")
+   110	
+   111	                if (
+   112	                    db_entity.current_state != truth["state"]
+   113	                    or db_entity.projection_version != expected_version
+   114	                    or db_entity.last_event_hash != expected_last_hash
+   115	                    or db_entity.last_transition_id != expected_transition_id
+   116	                    or db_entity.last_evidence_id != expected_evidence_id
+   117	                ):
+   118	                    divergences.append({
+   119	                        "entity_id": entity_id,
+   120	                        "issue": "Projection stale or divergent from ledger truth",
+   121	                        "projection_state": db_entity.current_state,
+   122	                        "replayed_state": truth["state"],
+   123	                        "projection_version": db_entity.projection_version,
+   124	                        "replayed_version": expected_version,
+   125	                        "projection_last_event_hash": db_entity.last_event_hash,
+   126	                        "replayed_last_event_hash": expected_last_hash,
+   127	                    })
+   128	                
+   129	        # Check DB projections that have no ledger backed truth
+   130	        for db_ent_id, db_ent in all_db_entities.items():
+   131	            if db_ent_id not in reconstructed:
+   132	                divergences.append({
+   133	                    "entity_id": db_ent.entity_id, 
+   134	                    "issue": "Exists in projection but missing in Ledger (Phantom Entity)", 
+   135	                    "projection_state": db_ent.current_state
+   136	                })
+   137	                
+   138	        return divergences
+   139	
+   140	    def rebuild_projection(self):
+   141	        """
+   142	        Drops all projection entities and rebuilds them strictly from the replay engine.
+   143	        Proves state reconstructability (DB is purely disposable).
+   144	        """
+   145	        logging.info("Starting deterministic rebuild of operational projection...")
+   146	        
+   147	        # This acts as our single source of truth reconstruction
+   148	        reconstructed = self.replay.replay_all()
+   149	        
+   150	        # 1. Wipe DB projection (Disposable Cache)
+   151	        self.db.query(ProjectionEntity).delete()
+   152	        self.db.commit()
+   153	        
+   154	        # 2. Re-populate from truth
+   155	        added_count = 0
+   156	        for entity_id, data in reconstructed.items():
+   157	            proj = ProjectionEntity(
+   158	                entity_id=entity_id,
+   159	                current_state=data["state"],
+   160	                projection_version=data["version"],
+   161	                last_event_hash=data.get("last_event_hash") or data.get("last_hash"),
+   162	                last_transition_id=data.get("last_transition_id"),
+   163	                last_evidence_id=data.get("last_evidence_id"),
+   164	                last_updated=self._parse_timestamp(data.get("updated_at") or data.get("last_updated")),
+   165	                updated_at=self._parse_timestamp(data.get("updated_at") or data.get("last_updated"))
+   166	            )
+   167	            self.db.add(proj)
+   168	            added_count += 1
+   169	            
+   170	        self.db.commit()
+   171	        logging.info(f"Projection rebuilt successfully. Reality restored for {added_count} entities.")
+   172	        return added_count

@@ -43,6 +43,31 @@ AUTHORITY_SCOPES: dict = {
 }
 
 
+# PMS4U_TRANSACTIONAL_ATOMICITY_V1_3
+class TransactionalAtomicityFault(RuntimeError):
+    pass
+
+
+def _inject_transaction_fault(point: str) -> None:
+    """
+    Deterministic test-only fault injection.
+
+    Inert unless:
+      APP_ENV=test
+      and
+      PMS4U_FAULT_INJECTION=<point>
+    """
+    if os.environ.get("APP_ENV") != "test":
+        return
+
+    configured = os.environ.get("PMS4U_FAULT_INJECTION")
+
+    if configured == point:
+        raise TransactionalAtomicityFault(
+            f"PMS4U_FAULT_INJECTION:{point}"
+        )
+
+
 app = FastAPI(title="Constitutional Execution Runtime", version="1.0")
 
 
@@ -545,8 +570,13 @@ def process_execution_request(req: ExecutionRequestSchema, request: Request, db:
     )
 
     try:
+        _inject_transaction_fault("BEFORE_NONCE_PERSIST")
+
         db.add(nonce_record)
         db.flush()
+
+        _inject_transaction_fault("AFTER_NONCE_FLUSH")
+
     except IntegrityError as exc:
         db.rollback()
         status_code, reason_code = _classify_nonce_integrity_error(exc)
@@ -558,6 +588,13 @@ def process_execution_request(req: ExecutionRequestSchema, request: Request, db:
             status_code=status_code,
             reason="Authority freshness token has already been consumed.",
             reason_code=reason_code,
+        )
+
+    except TransactionalAtomicityFault as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=500,
+            detail=str(exc),
         )
 
     # Authority proof is mandatory before any consequential transition.
@@ -661,9 +698,53 @@ def process_execution_request(req: ExecutionRequestSchema, request: Request, db:
         "transition_id": f"TRX-{uuid.uuid4().hex[:6].upper()}"
     }
 
-    event_record = ledger.append_event(**event_payload)
+    try:
+        # --------------------------------------------------------
+        # DATABASE TRANSACTION OWNED BY EXECUTION ENDPOINT
+        # --------------------------------------------------------
 
-    # APPEND TO JSONL FOR IMMUTABLE EVENT LINEAGE
+        event_record = ledger.append_event(
+            **event_payload,
+            commit=False,
+        )
+
+        _inject_transaction_fault("AFTER_EVENT_FLUSH")
+
+        projection_rebuilder = ProjectionRebuilder(
+            db,
+            ReplayEngine(),
+        )
+
+        updated_proj = projection_rebuilder.apply_committed_event(
+            event_record,
+            commit=False,
+        )
+
+        _inject_transaction_fault("AFTER_PROJECTION_FLUSH")
+
+        # nonce + execution event + projection become durable together.
+        db.commit()
+
+    except TransactionalAtomicityFault as exc:
+        db.rollback()
+
+        raise HTTPException(
+            status_code=500,
+            detail=str(exc),
+        )
+
+    except Exception:
+        db.rollback()
+        raise
+
+    # ------------------------------------------------------------
+    # DATABASE COMMIT HAS SUCCEEDED
+    # ------------------------------------------------------------
+
+    _inject_transaction_fault("AFTER_DB_COMMIT")
+    _inject_transaction_fault("BEFORE_LEDGER_APPEND")
+
+    # External JSONL is intentionally outside the SQLite transaction.
     _append_authoritative_receipt(
         event_id=str(event_record.event_id),
         evidence_id=event_record.evidence_id,
@@ -687,9 +768,6 @@ def process_execution_request(req: ExecutionRequestSchema, request: Request, db:
         counterparty_id=req.counterparty_id,
         consequence_domain=req.consequence_domain,
     )
-
-    projection_rebuilder = ProjectionRebuilder(db, ReplayEngine())
-    updated_proj = projection_rebuilder.apply_committed_event(event_record)
 
 
     return ExecutionReceipt(

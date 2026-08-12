@@ -1,0 +1,60 @@
+     1	import hashlib
+     2	from datetime import datetime
+     3	import uuid
+     4	import json
+     5	from src.db.models import ExecutionEvent
+     6	from src.api.crypto_verification import verifier
+     7	from sqlalchemy.orm import Session
+     8	
+     9	class EventSourcedLedger:
+    10	    def __init__(self, db_session: Session):
+    11	        self.db = db_session
+    12	
+    13	    def append_event(self, entity_id: str, previous_state: str, next_state: str, actor_id: str, authority_level: str, evidence_id: str, transition_id: str):
+    14	        # 1. Fetch previous hash
+    15	        prev_event = self.db.query(ExecutionEvent).filter_by(entity_id=entity_id).order_by(ExecutionEvent.created_at.desc()).first()
+    16	        prev_hash = prev_event.event_hash if prev_event else "GENESIS"
+    17	
+    18	        # 2. Compute canonical Payload
+    19	        timestamp = datetime.utcnow().isoformat()
+    20	        payload = {
+    21	            "entity_id": entity_id,
+    22	            "previous_state": previous_state,
+    23	            "next_state": next_state,
+    24	            "actor_id": actor_id,
+    25	            "authority_level": authority_level,
+    26	            "evidence_id": evidence_id,
+    27	            "transition_id": transition_id,
+    28	            "previous_event_hash": prev_hash,
+    29	            "timestamp": timestamp
+    30	        }
+    31	
+    32	        # 3. Hash Event Data
+    33	        canonical_str = json.dumps(payload, sort_keys=True)
+    34	        event_hash = hashlib.sha256(canonical_str.encode()).hexdigest()
+    35	
+    36	        # 4. Sign Event 
+    37	        # (Assuming the runtime itself has signing keys to act as execution authority)
+    38	        signature = verifier.sign_payload(event_hash)
+    39	
+    40	        # 5. Create Event Record
+    41	        new_event = ExecutionEvent(
+    42	            event_id=str(uuid.uuid4()),
+    43	            entity_type="governed_asset", # Generic fallback
+    44	            entity_id=entity_id,
+    45	            previous_state=previous_state,
+    46	            next_state=next_state,
+    47	            actor_id=actor_id,
+    48	            authority_level=authority_level,
+    49	            evidence_id=evidence_id,
+    50	            transition_id=transition_id,
+    51	            event_hash=event_hash,
+    52	            previous_event_hash=prev_hash,
+    53	            event_signature=signature
+    54	        )
+    55	
+    56	        self.db.add(new_event)
+    57	        self.db.commit()
+    58	        self.db.refresh(new_event)
+    59	        
+    60	        return new_event

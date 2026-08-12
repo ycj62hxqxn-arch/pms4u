@@ -1,0 +1,3 @@
+84d5f8f643a78135bbb153ab716b50c6811f0f52a9b53881089971db9a2ba431  governance-core/src/api/main.py
+dd170ff37cb2d92f0e21528ac8e58cac9393d6b63817c37ac8249951e897386b  governance-core/src/db/ledger.py
+e923c61125badf25d35cd199df3f1c4d4b584f1d69d73fdde2410e99af0d495e  governance-core/src/runtime/projection_rebuilder.py

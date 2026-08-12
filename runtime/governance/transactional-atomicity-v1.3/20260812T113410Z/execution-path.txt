@@ -1,0 +1,330 @@
+  379: def process_execution_request(req: ExecutionRequestSchema, request: Request, db: Session = Depends(get_db)):
+  380:     correlation_id = getattr(request.state, "correlation_id", "TRACE-INTERNAL")
+  381: 
+  382:     # Resolve the target transition before authority standing.
+  383:     try:
+  384:         authority_target = HuntState(req.requested_transition)
+  385:     except ValueError:
+  386:         authority_target = None
+  387: 
+  388:     try:
+  389:         authority_issued_at = _parse_authority_timestamp(req.authority_issued_at)
+  390:         authority_expires_at = _parse_authority_timestamp(req.authority_expires_at)
+  391:     except ValueError:
+  392:         _authority_deny(
+  393:             correlation_id=correlation_id,
+  394:             req=req,
+  395:             authority_level="UNVERIFIED",
+  396:             authority_scope=req.consequence_domain or "UNSPECIFIED",
+  397:             status_code=400,
+  398:             reason="Invalid authority timestamp format.",
+  399:             reason_code="AUTHORITY_TIMESTAMP_INVALID",
+  400:         )
+  401: 
+  402:     if authority_expires_at <= authority_issued_at:
+  403:         _authority_deny(
+  404:             correlation_id=correlation_id,
+  405:             req=req,
+  406:             authority_level="UNVERIFIED",
+  407:             authority_scope=req.consequence_domain or "UNSPECIFIED",
+  408:             status_code=400,
+  409:             reason="Authority expiry must be later than issuance.",
+  410:             reason_code="AUTHORITY_TIMESTAMP_INVALID",
+  411:         )
+  412: 
+  413:     now_utc = datetime.now(timezone.utc).replace(microsecond=0)
+  414:     if authority_issued_at - now_utc > AUTHORITY_CLOCK_SKEW:
+  415:         _authority_deny(
+  416:             correlation_id=correlation_id,
+  417:             req=req,
+  418:             authority_level="UNVERIFIED",
+  419:             authority_scope=req.consequence_domain or "UNSPECIFIED",
+  420:             status_code=403,
+  421:             reason="Authority is not yet valid.",
+  422:             reason_code="AUTHORITY_NOT_YET_VALID",
+  423:         )
+  424: 
+  425:     if now_utc >= authority_expires_at:
+  426:         _authority_deny(
+  427:             correlation_id=correlation_id,
+  428:             req=req,
+  429:             authority_level="UNVERIFIED",
+  430:             authority_scope=req.consequence_domain or "UNSPECIFIED",
+  431:             status_code=403,
+  432:             reason="Authority has expired.",
+  433:             reason_code="AUTHORITY_EXPIRED",
+  434:         )
+  435: 
+  436:     canonical_issued_at = authority_issued_at.isoformat().replace("+00:00", "Z")
+  437:     canonical_expires_at = authority_expires_at.isoformat().replace("+00:00", "Z")
+  438: 
+  439:     # Canonical signed authority statement.
+  440:     #
+  441:     # The caller signs exactly this deterministic payload. A textual token
+  442:     # cannot establish authority and is retained only for compatibility.
+  443:     authority_message = json.dumps(
+  444:         {
+  445:             "entity_id": req.entity_id,
+  446:             "requested_transition": (
+  447:                 authority_target.value
+  448:                 if authority_target is not None
+  449:                 else str(req.requested_transition)
+  450:             ),
+  451:             "actor": req.actor,
+  452:             "reason": req.reason,
+  453:             "consequence_domain": req.consequence_domain,
+  454:             "business_event_id": req.business_event_id,
+  455:             "workflow_id": req.workflow_id,
+  456:             "domain_object_id": req.domain_object_id,
+  457:             "request_id": req.request_id,
+  458:             "authority_nonce": req.authority_nonce,
+  459:             "authority_issued_at": canonical_issued_at,
+  460:             "authority_expires_at": canonical_expires_at,
+  461:         },
+  462:         sort_keys=True,
+  463:         separators=(",", ":"),
+  464:     )
+  465: 
+  466:     signer = registry.get_signer(req.authority_public_key_id)
+  467: 
+  468:     if not signer or not signer.active:
+  469:         _authority_deny(
+  470:             correlation_id=correlation_id,
+  471:             req=req,
+  472:             authority_level="UNVERIFIED",
+  473:             authority_scope=req.consequence_domain or "UNSPECIFIED",
+  474:             status_code=403,
+  475:             reason="Unknown or inactive authority signer.",
+  476:             reason_code="AUTHORITY_SIGNER_UNKNOWN",
+  477:         )
+  478: 
+  479:     authority_signature_valid = verifier.verify_authority_signature(
+  480:         req.authority_public_key_id,
+  481:         authority_message,
+  482:         req.authority_signature,
+  483:     )
+  484: 
+  485:     if not authority_signature_valid:
+  486:         _authority_deny(
+  487:             correlation_id=correlation_id,
+  488:             req=req,
+  489:             authority_level="UNVERIFIED",
+  490:             authority_scope=req.consequence_domain or "UNSPECIFIED",
+  491:             status_code=403,
+  492:             reason="Authority signature failed verification.",
+  493:             reason_code="AUTHORITY_SIGNATURE_INVALID",
+  494:         )
+  495: 
+  496:     authority_scope_valid = (
+  497:         authority_target is not None
+  498:         and registry.is_authorized(
+  499:             req.authority_public_key_id,
+  500:             req.consequence_domain or "*",
+  501:             authority_target.value,
+  502:         )
+  503:     )
+  504: 
+  505:     if not authority_scope_valid:
+  506:         _authority_deny(
+  507:             correlation_id=correlation_id,
+  508:             req=req,
+  509:             authority_level="UNVERIFIED",
+  510:             authority_scope=req.consequence_domain or "UNSPECIFIED",
+  511:             status_code=403,
+  512:             reason="Signer scope does not authorize the requested transition.",
+  513:             reason_code="AUTHORITY_SCOPE_DENIED",
+  514:         )
+  515: 
+  516:     matching_levels = [
+  517:         scope.level
+  518:         for scope in signer.scopes
+  519:         if (
+  520:             scope.domain in {"*", req.consequence_domain or "*"}
+  521:             and (
+  522:                 "*" in scope.allowed_transitions
+  523:                 or authority_target.value in scope.allowed_transitions
+  524:             )
+  525:         )
+  526:     ]
+  527: 
+  528:     # Normalize the existing bootstrap SUPER_ADMIN authority into
+  529:     # the execution policy's Level_2 model.
+  530:     authority_level = (
+  531:         "Level_2"
+  532:         if "SUPER_ADMIN" in matching_levels or "Level_2" in matching_levels
+  533:         else "Level_1"
+  534:     )
+  535: 
+  536:     nonce_record = AuthorityNonce(
+  537:         nonce=req.authority_nonce,
+  538:         request_id=req.request_id,
+  539:         authority_public_key_id=req.authority_public_key_id,
+  540:         entity_id=req.entity_id,
+  541:         requested_transition=authority_target.value,
+  542:         issued_at=authority_issued_at,
+  543:         expires_at=authority_expires_at,
+  544:         consumed_at=now_utc,
+  545:     )
+  546: 
+  547:     try:
+  548:         db.add(nonce_record)
+  549:         db.flush()
+  550:     except IntegrityError as exc:
+  551:         db.rollback()
+  552:         status_code, reason_code = _classify_nonce_integrity_error(exc)
+  553:         _authority_deny(
+  554:             correlation_id=correlation_id,
+  555:             req=req,
+  556:             authority_level=authority_level,
+  557:             authority_scope=req.consequence_domain or "UNSPECIFIED",
+  558:             status_code=status_code,
+  559:             reason="Authority freshness token has already been consumed.",
+  560:             reason_code=reason_code,
+  561:         )
+  562: 
+  563:     # Authority proof is mandatory before any consequential transition.
+  564:     # 1. Fetch current state from Projection
+  565:     projection = db.execute(
+  566:         select(ProjectionEntity).where(ProjectionEntity.entity_id == req.entity_id)
+  567:     ).scalar_one_or_none()
+  568:     
+  569:     current_state = projection.current_state if projection else HuntState.INTAKE.value
+  570:     
+  571:     # 2. Check Formal DAG
+  572:     try:
+  573:         current_enum = HuntState(current_state)
+  574:     except ValueError:
+  575:         current_enum = None
+  576:         
+  577:     try:
+  578:         next_enum = HuntState(req.requested_transition)
+  579:     except ValueError:
+  580:         _append_authoritative_receipt(
+  581:             correlation_id=correlation_id,
+  582:             entity_id=req.entity_id,
+  583:             from_state=current_state,
+  584:             to_state=str(req.requested_transition),
+  585:             actor_id=req.actor,
+  586:             authority_level=authority_level,
+  587:             authority_scope="GENERAL_AUTHORIZATION",
+  588:             verdict="DENY",
+  589:             mutation_state="FROZEN",
+  590:             reason="Invalid target state requested",
+  591:             reason_code="INVALID_TARGET_STATE",
+  592:             business_event_id=req.business_event_id,
+  593:             workflow_id=req.workflow_id,
+  594:             domain_object_id=req.domain_object_id,
+  595:             amount=req.amount,
+  596:             currency=req.currency,
+  597:             counterparty_id=req.counterparty_id,
+  598:             consequence_domain=req.consequence_domain,
+  599:         )
+  600:         raise HTTPException(status_code=400, detail="Invalid target state requested")
+  601:         
+  602:     if current_enum and next_enum not in ALLOWED_TRANSITIONS.get(current_enum, []):
+  603:         _append_authoritative_receipt(
+  604:             correlation_id=correlation_id,
+  605:             entity_id=req.entity_id,
+  606:             from_state=current_state,
+  607:             to_state=req.requested_transition,
+  608:             actor_id=req.actor,
+  609:             authority_level=authority_level,
+  610:             authority_scope="GENERAL_AUTHORIZATION",
+  611:             verdict="DENY",
+  612:             mutation_state="FROZEN",
+  613:             reason="Illegal state jump rejected by constitutional transition graph.",
+  614:             reason_code="ILLEGAL_STATE_JUMP_REJECTED",
+  615:             business_event_id=req.business_event_id,
+  616:             workflow_id=req.workflow_id,
+  617:             domain_object_id=req.domain_object_id,
+  618:             amount=req.amount,
+  619:             currency=req.currency,
+  620:             counterparty_id=req.counterparty_id,
+  621:             consequence_domain=req.consequence_domain,
+  622:         )
+  623:         raise HTTPException(status_code=422, detail="ILLEGAL_STATE_JUMP_REJECTED")
+  624: 
+  625:     # 2b. Constitutional Authority Scope Enforcement
+  626:     scope_policy = AUTHORITY_SCOPES.get(next_enum)
+  627:     if scope_policy and authority_level != scope_policy["min_level"]:
+  628:         _append_authoritative_receipt(
+  629:             correlation_id=correlation_id,
+  630:             entity_id=req.entity_id,
+  631:             from_state=current_state,
+  632:             to_state=req.requested_transition,
+  633:             actor_id=req.actor,
+  634:             authority_level=authority_level,
+  635:             authority_scope=scope_policy["min_level"],
+  636:             verdict="DENY",
+  637:             mutation_state="FROZEN",
+  638:             reason=scope_policy["error"],
+  639:             reason_code="AUTHORITY_SCOPE_REJECTED",
+  640:             business_event_id=req.business_event_id,
+  641:             workflow_id=req.workflow_id,
+  642:             domain_object_id=req.domain_object_id,
+  643:             amount=req.amount,
+  644:             currency=req.currency,
+  645:             counterparty_id=req.counterparty_id,
+  646:             consequence_domain=req.consequence_domain,
+  647:         )
+  648:         raise HTTPException(status_code=403, detail=scope_policy["error"])
+  649: 
+  650:     # 3. Create Crypto Identity & Signature (Stateless Execution Authority)
+  651:     from src.db.ledger import EventSourcedLedger
+  652:     ledger = EventSourcedLedger(db)
+  653:     
+  654:     event_payload = {
+  655:         "entity_id": req.entity_id,
+  656:         "previous_state": current_state,
+  657:         "next_state": req.requested_transition,
+  658:         "actor_id": req.actor,
+  659:         "authority_level": authority_level,
+  660:         "evidence_id": f"EVID-{uuid.uuid4().hex[:6].upper()}",
+  661:         "transition_id": f"TRX-{uuid.uuid4().hex[:6].upper()}"
+  662:     }
+  663: 
+  664:     event_record = ledger.append_event(**event_payload)
+  665: 
+  666:     # APPEND TO JSONL FOR IMMUTABLE EVENT LINEAGE
+  667:     _append_authoritative_receipt(
+  668:         event_id=str(event_record.event_id),
+  669:         evidence_id=event_record.evidence_id,
+  670:         transition_id=event_record.transition_id,
+  671:         correlation_id=correlation_id,
+  672:         entity_id=req.entity_id,
+  673:         from_state=current_state,
+  674:         to_state=req.requested_transition,
+  675:         actor_id=req.actor,
+  676:         authority_level=authority_level,
+  677:         authority_scope="GENERAL_AUTHORIZATION",
+  678:         verdict="EXECUTE",
+  679:         mutation_state="COMMITTED",
+  680:         reason="Transition committed under constitutional execution boundary.",
+  681:         reason_code=req.decision_reason_code or "ADMISSIBLE",
+  682:         business_event_id=req.business_event_id,
+  683:         workflow_id=req.workflow_id,
+  684:         domain_object_id=req.domain_object_id,
+  685:         amount=req.amount,
+  686:         currency=req.currency,
+  687:         counterparty_id=req.counterparty_id,
+  688:         consequence_domain=req.consequence_domain,
+  689:     )
+  690: 
+  691:     projection_rebuilder = ProjectionRebuilder(db, ReplayEngine())
+  692:     updated_proj = projection_rebuilder.apply_committed_event(event_record)
+  693: 
+  694: 
+  695:     return ExecutionReceipt(
+  696:         approved=True,
+  697:         transition=req.requested_transition,
+  698:         evidence_id=event_record.evidence_id,
+  699:         event_hash=event_record.event_hash,
+  700:         authority_signature=event_record.event_signature,
+  701:         correlation_id=correlation_id,
+  702:         timestamp=event_record.created_at.isoformat() + "Z",
+  703:         projection_version=updated_proj.projection_version
+  704:     )
+  705: 
+  706: 
+  707: class SignatureVerificationResult(BaseModel):
+  708:     valid: bool

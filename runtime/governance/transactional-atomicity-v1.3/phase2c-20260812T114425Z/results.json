@@ -1,0 +1,302 @@
+[
+  {
+    "case": "CONTROL",
+    "fault": null,
+    "http": 422,
+    "response": {
+      "detail": [
+        {
+          "type": "missing",
+          "loc": [
+            "body",
+            "request_id"
+          ],
+          "msg": "Field required",
+          "input": {
+            "entity_id": "TXN-CONTROL-1786535066133",
+            "requested_transition": "VERIFIED",
+            "actor": "transactional-atomicity-v1.3",
+            "authority_token": "compatibility-only",
+            "reason": "V1.3 CONTROL",
+            "business_event_id": "BE-CONTROL-1786535066133",
+            "workflow_id": "TXN-ATOMICITY-V1.3",
+            "domain_object_id": "TXN-CONTROL-1786535066133",
+            "consequence_domain": "trade_compliance",
+            "authority_public_key_id": "gov_pk_23bc54912c1e",
+            "authority_signature": "448659e65c193abc1f0f89c8feff755f20deaabc45486d1cf44b093c2fe94f7cc0fdf5ccccdca4ff35a1ced85662ecb619c990aa3799fc4ec31a001299f6f002",
+            "authority_nonce": "NONCE-CONTROL-1786535066133",
+            "authority_request_id": "REQ-CONTROL-1786535066133",
+            "authority_issued_at": "2026-08-12T11:44:25Z",
+            "authority_expires_at": "2026-08-12T11:49:26Z"
+          }
+        }
+      ]
+    },
+    "db": "/Users/alaaatia/pms4u/governance-core/runtime/txn_v1_3_CONTROL_1786535066133.db",
+    "ledger": "/Users/alaaatia/pms4u/governance-core/runtime/test-ledgers/txn_v1_3_CONTROL_1786535066133.jsonl",
+    "ledger_lines": 0,
+    "nonce_rows": 0,
+    "execution_events": 0,
+    "projection_rows_for_entity": 0,
+    "projection_state": null,
+    "projection_version": null
+  },
+  {
+    "case": "F0_BEFORE_NONCE",
+    "fault": "BEFORE_NONCE_PERSIST",
+    "http": 422,
+    "response": {
+      "detail": [
+        {
+          "type": "missing",
+          "loc": [
+            "body",
+            "request_id"
+          ],
+          "msg": "Field required",
+          "input": {
+            "entity_id": "TXN-F0_BEFORE_NONCE-1786535067410",
+            "requested_transition": "VERIFIED",
+            "actor": "transactional-atomicity-v1.3",
+            "authority_token": "compatibility-only",
+            "reason": "V1.3 F0_BEFORE_NONCE",
+            "business_event_id": "BE-F0_BEFORE_NONCE-1786535067410",
+            "workflow_id": "TXN-ATOMICITY-V1.3",
+            "domain_object_id": "TXN-F0_BEFORE_NONCE-1786535067410",
+            "consequence_domain": "trade_compliance",
+            "authority_public_key_id": "gov_pk_23bc54912c1e",
+            "authority_signature": "77f05bb0a6f721588fe7106771aaaa5c0971a64cd3f8b98122d8d1c38ba364c5cc5a33aecfd12ee60f2f0dc032479f301093d69d001bf4eaabdb6415aa277f07",
+            "authority_nonce": "NONCE-F0_BEFORE_NONCE-1786535067410",
+            "authority_request_id": "REQ-F0_BEFORE_NONCE-1786535067410",
+            "authority_issued_at": "2026-08-12T11:44:26Z",
+            "authority_expires_at": "2026-08-12T11:49:27Z"
+          }
+        }
+      ]
+    },
+    "db": "/Users/alaaatia/pms4u/governance-core/runtime/txn_v1_3_F0_BEFORE_NONCE_1786535067410.db",
+    "ledger": "/Users/alaaatia/pms4u/governance-core/runtime/test-ledgers/txn_v1_3_F0_BEFORE_NONCE_1786535067410.jsonl",
+    "ledger_lines": 0,
+    "nonce_rows": 0,
+    "execution_events": 0,
+    "projection_rows_for_entity": 0,
+    "projection_state": null,
+    "projection_version": null,
+    "rollback_pass": false
+  },
+  {
+    "case": "F1_AFTER_NONCE",
+    "fault": "AFTER_NONCE_FLUSH",
+    "http": 422,
+    "response": {
+      "detail": [
+        {
+          "type": "missing",
+          "loc": [
+            "body",
+            "request_id"
+          ],
+          "msg": "Field required",
+          "input": {
+            "entity_id": "TXN-F1_AFTER_NONCE-1786535068404",
+            "requested_transition": "VERIFIED",
+            "actor": "transactional-atomicity-v1.3",
+            "authority_token": "compatibility-only",
+            "reason": "V1.3 F1_AFTER_NONCE",
+            "business_event_id": "BE-F1_AFTER_NONCE-1786535068404",
+            "workflow_id": "TXN-ATOMICITY-V1.3",
+            "domain_object_id": "TXN-F1_AFTER_NONCE-1786535068404",
+            "consequence_domain": "trade_compliance",
+            "authority_public_key_id": "gov_pk_23bc54912c1e",
+            "authority_signature": "30382dc245a01b71cc6618136289d2af234f946b419f8a37fd861ae9fbd2659f4f5dabf8dcfd38adcdae9c05dfc212f63f7034b266e657c3928eade32ef24d03",
+            "authority_nonce": "NONCE-F1_AFTER_NONCE-1786535068404",
+            "authority_request_id": "REQ-F1_AFTER_NONCE-1786535068404",
+            "authority_issued_at": "2026-08-12T11:44:27Z",
+            "authority_expires_at": "2026-08-12T11:49:28Z"
+          }
+        }
+      ]
+    },
+    "db": "/Users/alaaatia/pms4u/governance-core/runtime/txn_v1_3_F1_AFTER_NONCE_1786535068404.db",
+    "ledger": "/Users/alaaatia/pms4u/governance-core/runtime/test-ledgers/txn_v1_3_F1_AFTER_NONCE_1786535068404.jsonl",
+    "ledger_lines": 0,
+    "nonce_rows": 0,
+    "execution_events": 0,
+    "projection_rows_for_entity": 0,
+    "projection_state": null,
+    "projection_version": null,
+    "rollback_pass": false
+  },
+  {
+    "case": "F2_AFTER_EVENT",
+    "fault": "AFTER_EVENT_FLUSH",
+    "http": 422,
+    "response": {
+      "detail": [
+        {
+          "type": "missing",
+          "loc": [
+            "body",
+            "request_id"
+          ],
+          "msg": "Field required",
+          "input": {
+            "entity_id": "TXN-F2_AFTER_EVENT-1786535069404",
+            "requested_transition": "VERIFIED",
+            "actor": "transactional-atomicity-v1.3",
+            "authority_token": "compatibility-only",
+            "reason": "V1.3 F2_AFTER_EVENT",
+            "business_event_id": "BE-F2_AFTER_EVENT-1786535069404",
+            "workflow_id": "TXN-ATOMICITY-V1.3",
+            "domain_object_id": "TXN-F2_AFTER_EVENT-1786535069404",
+            "consequence_domain": "trade_compliance",
+            "authority_public_key_id": "gov_pk_23bc54912c1e",
+            "authority_signature": "faaa3a194242495751d29f0bbf39e1b726c03afddfefc6a9f9b518054fb7df51e882db1c51c1afe713789cc2dd9423bd803eb0676ff915ed98f18fd20ebe490e",
+            "authority_nonce": "NONCE-F2_AFTER_EVENT-1786535069404",
+            "authority_request_id": "REQ-F2_AFTER_EVENT-1786535069404",
+            "authority_issued_at": "2026-08-12T11:44:28Z",
+            "authority_expires_at": "2026-08-12T11:49:29Z"
+          }
+        }
+      ]
+    },
+    "db": "/Users/alaaatia/pms4u/governance-core/runtime/txn_v1_3_F2_AFTER_EVENT_1786535069404.db",
+    "ledger": "/Users/alaaatia/pms4u/governance-core/runtime/test-ledgers/txn_v1_3_F2_AFTER_EVENT_1786535069404.jsonl",
+    "ledger_lines": 0,
+    "nonce_rows": 0,
+    "execution_events": 0,
+    "projection_rows_for_entity": 0,
+    "projection_state": null,
+    "projection_version": null,
+    "rollback_pass": false
+  },
+  {
+    "case": "F3_AFTER_PROJECTION",
+    "fault": "AFTER_PROJECTION_FLUSH",
+    "http": 422,
+    "response": {
+      "detail": [
+        {
+          "type": "missing",
+          "loc": [
+            "body",
+            "request_id"
+          ],
+          "msg": "Field required",
+          "input": {
+            "entity_id": "TXN-F3_AFTER_PROJECTION-1786535070407",
+            "requested_transition": "VERIFIED",
+            "actor": "transactional-atomicity-v1.3",
+            "authority_token": "compatibility-only",
+            "reason": "V1.3 F3_AFTER_PROJECTION",
+            "business_event_id": "BE-F3_AFTER_PROJECTION-1786535070407",
+            "workflow_id": "TXN-ATOMICITY-V1.3",
+            "domain_object_id": "TXN-F3_AFTER_PROJECTION-1786535070407",
+            "consequence_domain": "trade_compliance",
+            "authority_public_key_id": "gov_pk_23bc54912c1e",
+            "authority_signature": "3e568b75f54d3caf5afa4198030289ef1d3b2e86270da23a248da2c3bcdb1c777657fbee8660647ef8eca89e02b4041965dedc925194a0836a861cfa64b6f703",
+            "authority_nonce": "NONCE-F3_AFTER_PROJECTION-1786535070407",
+            "authority_request_id": "REQ-F3_AFTER_PROJECTION-1786535070407",
+            "authority_issued_at": "2026-08-12T11:44:29Z",
+            "authority_expires_at": "2026-08-12T11:49:30Z"
+          }
+        }
+      ]
+    },
+    "db": "/Users/alaaatia/pms4u/governance-core/runtime/txn_v1_3_F3_AFTER_PROJECTION_1786535070407.db",
+    "ledger": "/Users/alaaatia/pms4u/governance-core/runtime/test-ledgers/txn_v1_3_F3_AFTER_PROJECTION_1786535070407.jsonl",
+    "ledger_lines": 0,
+    "nonce_rows": 0,
+    "execution_events": 0,
+    "projection_rows_for_entity": 0,
+    "projection_state": null,
+    "projection_version": null,
+    "rollback_pass": false
+  },
+  {
+    "case": "F4_AFTER_DB_COMMIT",
+    "fault": "AFTER_DB_COMMIT",
+    "http": 422,
+    "response": {
+      "detail": [
+        {
+          "type": "missing",
+          "loc": [
+            "body",
+            "request_id"
+          ],
+          "msg": "Field required",
+          "input": {
+            "entity_id": "TXN-F4_AFTER_DB_COMMIT-1786535071407",
+            "requested_transition": "VERIFIED",
+            "actor": "transactional-atomicity-v1.3",
+            "authority_token": "compatibility-only",
+            "reason": "V1.3 F4_AFTER_DB_COMMIT",
+            "business_event_id": "BE-F4_AFTER_DB_COMMIT-1786535071407",
+            "workflow_id": "TXN-ATOMICITY-V1.3",
+            "domain_object_id": "TXN-F4_AFTER_DB_COMMIT-1786535071407",
+            "consequence_domain": "trade_compliance",
+            "authority_public_key_id": "gov_pk_23bc54912c1e",
+            "authority_signature": "c07c99d36773cdda528cbf73b27c00781c357d63bf18604ec1f13c088f6c3064d08cf564f3408438392dd1f3c04a688d6c5f6034aa786f075392ecada5739001",
+            "authority_nonce": "NONCE-F4_AFTER_DB_COMMIT-1786535071407",
+            "authority_request_id": "REQ-F4_AFTER_DB_COMMIT-1786535071407",
+            "authority_issued_at": "2026-08-12T11:44:30Z",
+            "authority_expires_at": "2026-08-12T11:49:31Z"
+          }
+        }
+      ]
+    },
+    "db": "/Users/alaaatia/pms4u/governance-core/runtime/txn_v1_3_F4_AFTER_DB_COMMIT_1786535071407.db",
+    "ledger": "/Users/alaaatia/pms4u/governance-core/runtime/test-ledgers/txn_v1_3_F4_AFTER_DB_COMMIT_1786535071407.jsonl",
+    "ledger_lines": 0,
+    "nonce_rows": 0,
+    "execution_events": 0,
+    "projection_rows_for_entity": 0,
+    "projection_state": null,
+    "projection_version": null,
+    "postcommit_boundary_observed": false
+  },
+  {
+    "case": "F5_BEFORE_LEDGER",
+    "fault": "BEFORE_LEDGER_APPEND",
+    "http": 422,
+    "response": {
+      "detail": [
+        {
+          "type": "missing",
+          "loc": [
+            "body",
+            "request_id"
+          ],
+          "msg": "Field required",
+          "input": {
+            "entity_id": "TXN-F5_BEFORE_LEDGER-1786535072408",
+            "requested_transition": "VERIFIED",
+            "actor": "transactional-atomicity-v1.3",
+            "authority_token": "compatibility-only",
+            "reason": "V1.3 F5_BEFORE_LEDGER",
+            "business_event_id": "BE-F5_BEFORE_LEDGER-1786535072408",
+            "workflow_id": "TXN-ATOMICITY-V1.3",
+            "domain_object_id": "TXN-F5_BEFORE_LEDGER-1786535072408",
+            "consequence_domain": "trade_compliance",
+            "authority_public_key_id": "gov_pk_23bc54912c1e",
+            "authority_signature": "6b980551b2145cb815b822ca3880f2c9e9889609358cac4283afd5b64e804d998b95d962d105ae079205fe0971916bce8e35f6c7bdd7c4ef96638157f478c705",
+            "authority_nonce": "NONCE-F5_BEFORE_LEDGER-1786535072408",
+            "authority_request_id": "REQ-F5_BEFORE_LEDGER-1786535072408",
+            "authority_issued_at": "2026-08-12T11:44:31Z",
+            "authority_expires_at": "2026-08-12T11:49:32Z"
+          }
+        }
+      ]
+    },
+    "db": "/Users/alaaatia/pms4u/governance-core/runtime/txn_v1_3_F5_BEFORE_LEDGER_1786535072408.db",
+    "ledger": "/Users/alaaatia/pms4u/governance-core/runtime/test-ledgers/txn_v1_3_F5_BEFORE_LEDGER_1786535072408.jsonl",
+    "ledger_lines": 0,
+    "nonce_rows": 0,
+    "execution_events": 0,
+    "projection_rows_for_entity": 0,
+    "projection_state": null,
+    "projection_version": null,
+    "postcommit_boundary_observed": false
+  }
+]

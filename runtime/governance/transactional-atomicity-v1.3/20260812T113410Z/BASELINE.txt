@@ -1,0 +1,4 @@
+BASE_COMMIT=c834a9d3fd1356524da0f816f45e95392298fd5a
+BASE_TAG=pms4u-authority-atomicity-v1.2
+BRANCH=repair/transactional-atomicity-v1.3
+TIMESTAMP_UTC=20260812T113410Z

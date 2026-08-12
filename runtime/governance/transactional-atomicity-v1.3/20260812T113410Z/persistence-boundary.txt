@@ -1,0 +1,85 @@
+governance-core/src/api/main.py:14:from src.db.models import Base, ExecutionEvent, ProjectionEntity, AuthorityNonce
+governance-core/src/api/main.py:106:        select(ProjectionEntity).where(ProjectionEntity.entity_id == entity_id)
+governance-core/src/api/main.py:109:    current_state = projection.current_state if projection else "NOT_FOUND"
+governance-core/src/api/main.py:112:        select(ExecutionEvent)
+governance-core/src/api/main.py:113:        .where(ExecutionEvent.entity_id == entity_id)
+governance-core/src/api/main.py:114:        .order_by(ExecutionEvent.created_at.asc())
+governance-core/src/api/main.py:138:        current_state=current_state,
+governance-core/src/api/main.py:145:        select(ExecutionEvent)
+governance-core/src/api/main.py:146:        .order_by(ExecutionEvent.created_at.desc())
+governance-core/src/api/main.py:172:        select(ExecutionEvent).where(ExecutionEvent.event_id == event_id)
+governance-core/src/api/main.py:220:    "authoritative_ledger.jsonl",
+governance-core/src/api/main.py:251:    _append_authoritative_receipt(
+governance-core/src/api/main.py:305:def _append_authoritative_receipt(
+governance-core/src/api/main.py:536:    nonce_record = AuthorityNonce(
+governance-core/src/api/main.py:548:        db.add(nonce_record)
+governance-core/src/api/main.py:549:        db.flush()
+governance-core/src/api/main.py:551:        db.rollback()
+governance-core/src/api/main.py:566:        select(ProjectionEntity).where(ProjectionEntity.entity_id == req.entity_id)
+governance-core/src/api/main.py:569:    current_state = projection.current_state if projection else HuntState.INTAKE.value
+governance-core/src/api/main.py:573:        current_enum = HuntState(current_state)
+governance-core/src/api/main.py:580:        _append_authoritative_receipt(
+governance-core/src/api/main.py:583:            from_state=current_state,
+governance-core/src/api/main.py:603:        _append_authoritative_receipt(
+governance-core/src/api/main.py:606:            from_state=current_state,
+governance-core/src/api/main.py:628:        _append_authoritative_receipt(
+governance-core/src/api/main.py:631:            from_state=current_state,
+governance-core/src/api/main.py:656:        "previous_state": current_state,
+governance-core/src/api/main.py:667:    _append_authoritative_receipt(
+governance-core/src/api/main.py:673:        from_state=current_state,
+governance-core/src/api/main.py:703:        projection_version=updated_proj.projection_version
+governance-core/src/api/main.py:716:        select(ExecutionEvent).where(ExecutionEvent.event_id == event_id)
+governance-core/src/api/main.py:751:    projection_version: int
+governance-core/src/api/main.py:758:        select(ProjectionEntity).where(ProjectionEntity.entity_id == entity_id)
+governance-core/src/api/main.py:761:    projection_state = projection.current_state if projection else "NOT_FOUND"
+governance-core/src/api/main.py:765:        select(ExecutionEvent)
+governance-core/src/api/main.py:766:        .where(ExecutionEvent.entity_id == entity_id)
+governance-core/src/api/main.py:767:        .order_by(ExecutionEvent.created_at.asc())
+governance-core/src/api/main.py:776:        and projection.current_state == latest_event.next_state
+governance-core/src/api/main.py:777:        and projection.projection_version == len(events)
+governance-core/src/api/main.py:876:            projection_state=repaired_projection.current_state,
+governance-core/src/api/main.py:877:            projection_version=repaired_projection.projection_version,
+governance-core/src/api/main.py:974:        select(ExecutionEvent)
+governance-core/src/api/main.py:975:        .where(ExecutionEvent.entity_id == entity_id)
+governance-core/src/api/main.py:976:        .order_by(ExecutionEvent.created_at.asc())
+governance-core/src/db/ledger.py:5:from src.db.models import ExecutionEvent
+governance-core/src/db/ledger.py:15:        prev_event = self.db.query(ExecutionEvent).filter_by(entity_id=entity_id).order_by(ExecutionEvent.created_at.desc()).first()
+governance-core/src/db/ledger.py:41:        new_event = ExecutionEvent(
+governance-core/src/db/ledger.py:56:        self.db.add(new_event)
+governance-core/src/db/ledger.py:57:        self.db.commit()
+governance-core/src/db/models.py:9:class ExecutionEvent(Base):
+governance-core/src/db/models.py:37:class ProjectionEntity(Base):
+governance-core/src/db/models.py:45:    current_state = Column(String(50), nullable=False)
+governance-core/src/db/models.py:46:    projection_version = Column(Integer, nullable=False, default=1)
+governance-core/src/db/models.py:54:class AuthorityNonce(Base):
+governance-core/src/runtime/integrity_validator.py:8:    def validate_transition(self, event: Dict[str, Any], current_state: str, allowed_transitions: Dict[str, List[str]], expected_previous_hash: str) -> bool:
+governance-core/src/runtime/integrity_validator.py:15:        if event.get("from") != current_state:
+governance-core/src/runtime/projection_rebuilder.py:2:from src.db.models import ProjectionEntity
+governance-core/src/runtime/projection_rebuilder.py:29:        projection = self.db.query(ProjectionEntity).filter_by(entity_id=entity_id).first()
+governance-core/src/runtime/projection_rebuilder.py:33:            projection = ProjectionEntity(entity_id=entity_id)
+governance-core/src/runtime/projection_rebuilder.py:34:            self.db.add(projection)
+governance-core/src/runtime/projection_rebuilder.py:36:        projection.current_state = snapshot["state"]
+governance-core/src/runtime/projection_rebuilder.py:37:        projection.projection_version = snapshot["version"]
+governance-core/src/runtime/projection_rebuilder.py:44:        self.db.commit()
+governance-core/src/runtime/projection_rebuilder.py:53:        projection = self.db.query(ProjectionEntity).filter_by(entity_id=event_record.entity_id).first()
+governance-core/src/runtime/projection_rebuilder.py:54:        next_version = (projection.projection_version if projection else 0) + 1
+governance-core/src/runtime/projection_rebuilder.py:75:            projection = self.db.query(ProjectionEntity).filter_by(entity_id=entity_id).first()
+governance-core/src/runtime/projection_rebuilder.py:78:                self.db.commit()
+governance-core/src/runtime/projection_rebuilder.py:93:            ent.entity_id: ent for ent in self.db.query(ProjectionEntity).all()
+governance-core/src/runtime/projection_rebuilder.py:112:                    db_entity.current_state != truth["state"]
+governance-core/src/runtime/projection_rebuilder.py:113:                    or db_entity.projection_version != expected_version
+governance-core/src/runtime/projection_rebuilder.py:121:                        "projection_state": db_entity.current_state,
+governance-core/src/runtime/projection_rebuilder.py:123:                        "projection_version": db_entity.projection_version,
+governance-core/src/runtime/projection_rebuilder.py:135:                    "projection_state": db_ent.current_state
+governance-core/src/runtime/projection_rebuilder.py:151:        self.db.query(ProjectionEntity).delete()
+governance-core/src/runtime/projection_rebuilder.py:152:        self.db.commit()
+governance-core/src/runtime/projection_rebuilder.py:157:            proj = ProjectionEntity(
+governance-core/src/runtime/projection_rebuilder.py:159:                current_state=data["state"],
+governance-core/src/runtime/projection_rebuilder.py:160:                projection_version=data["version"],
+governance-core/src/runtime/projection_rebuilder.py:167:            self.db.add(proj)
+governance-core/src/runtime/projection_rebuilder.py:170:        self.db.commit()
+governance-core/src/runtime/replay_engine.py:9:    def __init__(self, ledger_path: str = "authoritative_ledger.jsonl"):
+governance-core/src/runtime/replay_engine.py:40:                    current_state = reconstructed_state.get(entity_id, {}).get("state", event.get("from"))
+governance-core/src/runtime/replay_engine.py:46:                        current_state=current_state, 
+governance-core/src/runtime/replay_engine.py:96:                    current_state = reconstructed.get("state", event.get("from"))
+governance-core/src/runtime/replay_engine.py:101:                        current_state=current_state,

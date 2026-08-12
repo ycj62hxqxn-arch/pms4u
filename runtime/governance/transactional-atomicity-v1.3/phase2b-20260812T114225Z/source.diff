@@ -1,0 +1,224 @@
+diff --git a/governance-core/src/api/main.py b/governance-core/src/api/main.py
+index 8b6e156..4258e35 100644
+--- a/governance-core/src/api/main.py
++++ b/governance-core/src/api/main.py
+@@ -43,6 +43,31 @@ AUTHORITY_SCOPES: dict = {
+ }
+ 
+ 
++# PMS4U_TRANSACTIONAL_ATOMICITY_V1_3
++class TransactionalAtomicityFault(RuntimeError):
++    pass
++
++
++def _inject_transaction_fault(point: str) -> None:
++    """
++    Deterministic test-only fault injection.
++
++    Inert unless:
++      APP_ENV=test
++      and
++      PMS4U_FAULT_INJECTION=<point>
++    """
++    if os.environ.get("APP_ENV") != "test":
++        return
++
++    configured = os.environ.get("PMS4U_FAULT_INJECTION")
++
++    if configured == point:
++        raise TransactionalAtomicityFault(
++            f"PMS4U_FAULT_INJECTION:{point}"
++        )
++
++
+ app = FastAPI(title="Constitutional Execution Runtime", version="1.0")
+ 
+ 
+@@ -545,8 +570,13 @@ def process_execution_request(req: ExecutionRequestSchema, request: Request, db:
+     )
+ 
+     try:
++        _inject_transaction_fault("BEFORE_NONCE_PERSIST")
++
+         db.add(nonce_record)
+         db.flush()
++
++        _inject_transaction_fault("AFTER_NONCE_FLUSH")
++
+     except IntegrityError as exc:
+         db.rollback()
+         status_code, reason_code = _classify_nonce_integrity_error(exc)
+@@ -560,6 +590,13 @@ def process_execution_request(req: ExecutionRequestSchema, request: Request, db:
+             reason_code=reason_code,
+         )
+ 
++    except TransactionalAtomicityFault as exc:
++        db.rollback()
++        raise HTTPException(
++            status_code=500,
++            detail=str(exc),
++        )
++
+     # Authority proof is mandatory before any consequential transition.
+     # 1. Fetch current state from Projection
+     projection = db.execute(
+@@ -661,9 +698,53 @@ def process_execution_request(req: ExecutionRequestSchema, request: Request, db:
+         "transition_id": f"TRX-{uuid.uuid4().hex[:6].upper()}"
+     }
+ 
+-    event_record = ledger.append_event(**event_payload)
++    try:
++        # --------------------------------------------------------
++        # DATABASE TRANSACTION OWNED BY EXECUTION ENDPOINT
++        # --------------------------------------------------------
++
++        event_record = ledger.append_event(
++            **event_payload,
++            commit=False,
++        )
++
++        _inject_transaction_fault("AFTER_EVENT_FLUSH")
++
++        projection_rebuilder = ProjectionRebuilder(
++            db,
++            ReplayEngine(),
++        )
++
++        updated_proj = projection_rebuilder.apply_committed_event(
++            event_record,
++            commit=False,
++        )
++
++        _inject_transaction_fault("AFTER_PROJECTION_FLUSH")
++
++        # nonce + execution event + projection become durable together.
++        db.commit()
++
++    except TransactionalAtomicityFault as exc:
++        db.rollback()
++
++        raise HTTPException(
++            status_code=500,
++            detail=str(exc),
++        )
+ 
+-    # APPEND TO JSONL FOR IMMUTABLE EVENT LINEAGE
++    except Exception:
++        db.rollback()
++        raise
++
++    # ------------------------------------------------------------
++    # DATABASE COMMIT HAS SUCCEEDED
++    # ------------------------------------------------------------
++
++    _inject_transaction_fault("AFTER_DB_COMMIT")
++    _inject_transaction_fault("BEFORE_LEDGER_APPEND")
++
++    # External JSONL is intentionally outside the SQLite transaction.
+     _append_authoritative_receipt(
+         event_id=str(event_record.event_id),
+         evidence_id=event_record.evidence_id,
+@@ -688,9 +769,6 @@ def process_execution_request(req: ExecutionRequestSchema, request: Request, db:
+         consequence_domain=req.consequence_domain,
+     )
+ 
+-    projection_rebuilder = ProjectionRebuilder(db, ReplayEngine())
+-    updated_proj = projection_rebuilder.apply_committed_event(event_record)
+-
+ 
+     return ExecutionReceipt(
+         approved=True,
+diff --git a/governance-core/src/db/ledger.py b/governance-core/src/db/ledger.py
+index f19db62..d604ab8 100644
+--- a/governance-core/src/db/ledger.py
++++ b/governance-core/src/db/ledger.py
+@@ -10,7 +10,18 @@ class EventSourcedLedger:
+     def __init__(self, db_session: Session):
+         self.db = db_session
+ 
+-    def append_event(self, entity_id: str, previous_state: str, next_state: str, actor_id: str, authority_level: str, evidence_id: str, transition_id: str):
++    def append_event(
++        self,
++        entity_id: str,
++        previous_state: str,
++        next_state: str,
++        actor_id: str,
++        authority_level: str,
++        evidence_id: str,
++        transition_id: str,
++        *,
++        commit: bool = True,
++    ):
+         # 1. Fetch previous hash
+         prev_event = self.db.query(ExecutionEvent).filter_by(entity_id=entity_id).order_by(ExecutionEvent.created_at.desc()).first()
+         prev_hash = prev_event.event_hash if prev_event else "GENESIS"
+@@ -54,7 +65,12 @@ class EventSourcedLedger:
+         )
+ 
+         self.db.add(new_event)
+-        self.db.commit()
++
++        if commit:
++            self.db.commit()
++        else:
++            self.db.flush()
++
+         self.db.refresh(new_event)
+-        
++
+         return new_event
+diff --git a/governance-core/src/runtime/projection_rebuilder.py b/governance-core/src/runtime/projection_rebuilder.py
+index bc1f3f6..de25518 100644
+--- a/governance-core/src/runtime/projection_rebuilder.py
++++ b/governance-core/src/runtime/projection_rebuilder.py
+@@ -25,7 +25,13 @@ class ProjectionRebuilder:
+                 return None
+         return None
+ 
+-    def _upsert_projection(self, entity_id: str, snapshot: dict):
++    def _upsert_projection(
++        self,
++        entity_id: str,
++        snapshot: dict,
++        *,
++        commit: bool = True,
++    ):
+         projection = self.db.query(ProjectionEntity).filter_by(entity_id=entity_id).first()
+         projected_at = self._parse_timestamp(snapshot.get("updated_at") or snapshot.get("last_updated"))
+ 
+@@ -41,11 +47,20 @@ class ProjectionRebuilder:
+         projection.last_updated = projected_at
+         projection.updated_at = projected_at
+ 
+-        self.db.commit()
++        if commit:
++            self.db.commit()
++        else:
++            self.db.flush()
++
+         self.db.refresh(projection)
+         return projection
+ 
+-    def apply_committed_event(self, event_record):
++    def apply_committed_event(
++        self,
++        event_record,
++        *,
++        commit: bool = True,
++    ):
+         """
+         Update the live projection immediately after a ledger commit.
+         This keeps the read model in step with the authoritative event stream.
+@@ -64,7 +79,11 @@ class ProjectionRebuilder:
+             "last_evidence_id": event_record.evidence_id,
+         }
+ 
+-        return self._upsert_projection(event_record.entity_id, snapshot)
++        return self._upsert_projection(
++            event_record.entity_id,
++            snapshot,
++            commit=commit,
++        )
+ 
+     def rebuild_projection_for_entity(self, entity_id: str):
+         """

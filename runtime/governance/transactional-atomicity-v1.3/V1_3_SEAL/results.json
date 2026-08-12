@@ -1,0 +1,127 @@
+[
+  {
+    "case": "CONTROL",
+    "fault": null,
+    "http": 201,
+    "response": {
+      "approved": true,
+      "transition": "VERIFIED",
+      "evidence_id": "EVID-96A9D3",
+      "authority_signature": "860b7c821433927d81485d26056749b6766868a766707629ff1f480ca0d3c61d6aaea55f7ce8ffc21e65ab715e84bb00866cb6631f648d35dd4c0b69634dd80c",
+      "event_hash": "fd5c94d284661d0c12789fff53fd95681bdc98edac7db2735c092a42b895a86e",
+      "correlation_id": "TRACE-5AAFB71A",
+      "timestamp": "2026-08-12T11:50:13.073874Z",
+      "projection_version": 1
+    },
+    "db": "/Users/alaaatia/pms4u/governance-core/runtime/txn_v1_3_CONTROL_1786535412509.db",
+    "ledger": "/Users/alaaatia/pms4u/governance-core/runtime/test-ledgers/txn_v1_3_CONTROL_1786535412509.jsonl",
+    "ledger_lines": 1,
+    "nonce_rows": 1,
+    "execution_events": 1,
+    "projection_rows_for_entity": 1,
+    "projection_state": "VERIFIED",
+    "projection_version": 1
+  },
+  {
+    "case": "F0_BEFORE_NONCE",
+    "fault": "BEFORE_NONCE_PERSIST",
+    "http": 500,
+    "response": {
+      "detail": "PMS4U_FAULT_INJECTION:BEFORE_NONCE_PERSIST"
+    },
+    "db": "/Users/alaaatia/pms4u/governance-core/runtime/txn_v1_3_F0_BEFORE_NONCE_1786535413520.db",
+    "ledger": "/Users/alaaatia/pms4u/governance-core/runtime/test-ledgers/txn_v1_3_F0_BEFORE_NONCE_1786535413520.jsonl",
+    "ledger_lines": 0,
+    "nonce_rows": 0,
+    "execution_events": 0,
+    "projection_rows_for_entity": 0,
+    "projection_state": null,
+    "projection_version": null,
+    "rollback_pass": true
+  },
+  {
+    "case": "F1_AFTER_NONCE",
+    "fault": "AFTER_NONCE_FLUSH",
+    "http": 500,
+    "response": {
+      "detail": "PMS4U_FAULT_INJECTION:AFTER_NONCE_FLUSH"
+    },
+    "db": "/Users/alaaatia/pms4u/governance-core/runtime/txn_v1_3_F1_AFTER_NONCE_1786535414573.db",
+    "ledger": "/Users/alaaatia/pms4u/governance-core/runtime/test-ledgers/txn_v1_3_F1_AFTER_NONCE_1786535414573.jsonl",
+    "ledger_lines": 0,
+    "nonce_rows": 0,
+    "execution_events": 0,
+    "projection_rows_for_entity": 0,
+    "projection_state": null,
+    "projection_version": null,
+    "rollback_pass": true
+  },
+  {
+    "case": "F2_AFTER_EVENT",
+    "fault": "AFTER_EVENT_FLUSH",
+    "http": 500,
+    "response": {
+      "detail": "PMS4U_FAULT_INJECTION:AFTER_EVENT_FLUSH"
+    },
+    "db": "/Users/alaaatia/pms4u/governance-core/runtime/txn_v1_3_F2_AFTER_EVENT_1786535415574.db",
+    "ledger": "/Users/alaaatia/pms4u/governance-core/runtime/test-ledgers/txn_v1_3_F2_AFTER_EVENT_1786535415574.jsonl",
+    "ledger_lines": 0,
+    "nonce_rows": 0,
+    "execution_events": 0,
+    "projection_rows_for_entity": 0,
+    "projection_state": null,
+    "projection_version": null,
+    "rollback_pass": true
+  },
+  {
+    "case": "F3_AFTER_PROJECTION",
+    "fault": "AFTER_PROJECTION_FLUSH",
+    "http": 500,
+    "response": {
+      "detail": "PMS4U_FAULT_INJECTION:AFTER_PROJECTION_FLUSH"
+    },
+    "db": "/Users/alaaatia/pms4u/governance-core/runtime/txn_v1_3_F3_AFTER_PROJECTION_1786535416577.db",
+    "ledger": "/Users/alaaatia/pms4u/governance-core/runtime/test-ledgers/txn_v1_3_F3_AFTER_PROJECTION_1786535416577.jsonl",
+    "ledger_lines": 0,
+    "nonce_rows": 0,
+    "execution_events": 0,
+    "projection_rows_for_entity": 0,
+    "projection_state": null,
+    "projection_version": null,
+    "rollback_pass": true
+  },
+  {
+    "case": "F4_AFTER_DB_COMMIT",
+    "fault": "AFTER_DB_COMMIT",
+    "http": 500,
+    "response": {
+      "raw": "Internal Server Error"
+    },
+    "db": "/Users/alaaatia/pms4u/governance-core/runtime/txn_v1_3_F4_AFTER_DB_COMMIT_1786535417590.db",
+    "ledger": "/Users/alaaatia/pms4u/governance-core/runtime/test-ledgers/txn_v1_3_F4_AFTER_DB_COMMIT_1786535417590.jsonl",
+    "ledger_lines": 0,
+    "nonce_rows": 1,
+    "execution_events": 1,
+    "projection_rows_for_entity": 1,
+    "projection_state": "VERIFIED",
+    "projection_version": 1,
+    "postcommit_boundary_observed": true
+  },
+  {
+    "case": "F5_BEFORE_LEDGER",
+    "fault": "BEFORE_LEDGER_APPEND",
+    "http": 500,
+    "response": {
+      "raw": "Internal Server Error"
+    },
+    "db": "/Users/alaaatia/pms4u/governance-core/runtime/txn_v1_3_F5_BEFORE_LEDGER_1786535418590.db",
+    "ledger": "/Users/alaaatia/pms4u/governance-core/runtime/test-ledgers/txn_v1_3_F5_BEFORE_LEDGER_1786535418590.jsonl",
+    "ledger_lines": 0,
+    "nonce_rows": 1,
+    "execution_events": 1,
+    "projection_rows_for_entity": 1,
+    "projection_state": "VERIFIED",
+    "projection_version": 1,
+    "postcommit_boundary_observed": true
+  }
+]

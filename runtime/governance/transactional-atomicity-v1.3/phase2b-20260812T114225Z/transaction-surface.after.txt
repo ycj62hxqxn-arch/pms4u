@@ -1,0 +1,26 @@
+governance-core/src/api/main.py:46:# PMS4U_TRANSACTIONAL_ATOMICITY_V1_3
+governance-core/src/api/main.py:47:class TransactionalAtomicityFault(RuntimeError):
+governance-core/src/api/main.py:58:      PMS4U_FAULT_INJECTION=<point>
+governance-core/src/api/main.py:63:    configured = os.environ.get("PMS4U_FAULT_INJECTION")
+governance-core/src/api/main.py:66:        raise TransactionalAtomicityFault(
+governance-core/src/api/main.py:67:            f"PMS4U_FAULT_INJECTION:{point}"
+governance-core/src/api/main.py:576:        db.flush()
+governance-core/src/api/main.py:581:        db.rollback()
+governance-core/src/api/main.py:593:    except TransactionalAtomicityFault as exc:
+governance-core/src/api/main.py:594:        db.rollback()
+governance-core/src/api/main.py:708:            commit=False,
+governance-core/src/api/main.py:720:            commit=False,
+governance-core/src/api/main.py:726:        db.commit()
+governance-core/src/api/main.py:728:    except TransactionalAtomicityFault as exc:
+governance-core/src/api/main.py:729:        db.rollback()
+governance-core/src/api/main.py:737:        db.rollback()
+governance-core/src/db/ledger.py:23:        commit: bool = True,
+governance-core/src/db/ledger.py:70:            self.db.commit()
+governance-core/src/db/ledger.py:72:            self.db.flush()
+governance-core/src/runtime/projection_rebuilder.py:33:        commit: bool = True,
+governance-core/src/runtime/projection_rebuilder.py:51:            self.db.commit()
+governance-core/src/runtime/projection_rebuilder.py:53:            self.db.flush()
+governance-core/src/runtime/projection_rebuilder.py:62:        commit: bool = True,
+governance-core/src/runtime/projection_rebuilder.py:97:                self.db.commit()
+governance-core/src/runtime/projection_rebuilder.py:171:        self.db.commit()
+governance-core/src/runtime/projection_rebuilder.py:189:        self.db.commit()

@@ -1,0 +1,14 @@
+STATIC_TRANSACTION_SURFACE
+
+DB_COMMIT=0
+DB_FLUSH=1
+DB_ROLLBACK=1
+DB_ADD=1
+NONCE=2
+EXECUTION_EVENT=0
+PROJECTION=7
+AUTHORITATIVE_RECEIPT=6
+
+NOTE:
+Counts establish code surface only.
+They do NOT prove transactional atomicity.
