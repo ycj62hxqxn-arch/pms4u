@@ -1,0 +1,3 @@
+C2: delivered_workers=1 ledger_count=1 final_status=DELIVERED RESULT=PASS
+C8: delivered_workers=1 ledger_count=1 final_status=DELIVERED RESULT=PASS
+C32: delivered_workers=1 ledger_count=1 final_status=DELIVERED RESULT=PASS

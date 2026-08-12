@@ -1,0 +1,136 @@
+{
+  "concurrency": [
+    {
+      "level": 2,
+      "delivered_workers": 1,
+      "ledger_count": 1,
+      "state": {
+        "status": "DELIVERED",
+        "claimed_by": null,
+        "claim_token": null,
+        "claim_expires_at": null,
+        "delivered_at": "2026-08-12T15:35:34.993111"
+      },
+      "pass": true
+    },
+    {
+      "level": 8,
+      "delivered_workers": 1,
+      "ledger_count": 1,
+      "state": {
+        "status": "DELIVERED",
+        "claimed_by": null,
+        "claim_token": null,
+        "claim_expires_at": null,
+        "delivered_at": "2026-08-12T15:35:36.736303"
+      },
+      "pass": true
+    },
+    {
+      "level": 32,
+      "delivered_workers": 1,
+      "ledger_count": 1,
+      "state": {
+        "status": "DELIVERED",
+        "claimed_by": null,
+        "claim_token": null,
+        "claim_expires_at": null,
+        "delivered_at": "2026-08-12T15:35:41.835569"
+      },
+      "pass": true
+    }
+  ],
+  "f0": {
+    "pass": true,
+    "initial": {
+      "status": "CLAIMED",
+      "claimed_by": "PG-F0-A",
+      "claim_token": "146bf987-79bb-458a-9e41-bc29e292eb57",
+      "claim_expires_at": "2026-08-12T15:35:45.331466",
+      "delivered_at": null
+    },
+    "final": {
+      "status": "DELIVERED",
+      "claimed_by": null,
+      "claim_token": null,
+      "claim_expires_at": null,
+      "delivered_at": "2026-08-12T15:35:46.590522"
+    },
+    "initial_ledger": 0,
+    "final_ledger": 1
+  },
+  "f1": {
+    "pass": true,
+    "stale": {
+      "finalized": false
+    },
+    "state": {
+      "status": "DELIVERED",
+      "claimed_by": null,
+      "claim_token": null,
+      "claim_expires_at": null,
+      "delivered_at": "2026-08-12T15:35:51.010718"
+    },
+    "ledger_count": 1
+  },
+  "f2": {
+    "pass": true,
+    "initial": {
+      "status": "CLAIMED",
+      "claimed_by": "PG-F2-A",
+      "claim_token": "53a4a584-1664-4001-9e3f-a1d59ec9c186",
+      "claim_expires_at": "2026-08-12T15:35:53.364627",
+      "delivered_at": null
+    },
+    "final": {
+      "status": "DELIVERED",
+      "claimed_by": null,
+      "claim_token": null,
+      "claim_expires_at": null,
+      "delivered_at": "2026-08-12T15:35:54.612946"
+    },
+    "initial_ledger": 1,
+    "final_ledger": 1
+  },
+  "replays": [
+    {
+      "level": 2,
+      "pass": true,
+      "before": 1,
+      "after": 1,
+      "state": {
+        "status": "DELIVERED",
+        "claimed_by": null,
+        "claim_token": null,
+        "claim_expires_at": null,
+        "delivered_at": "2026-08-12T15:35:55.943395"
+      }
+    },
+    {
+      "level": 8,
+      "pass": true,
+      "before": 1,
+      "after": 1,
+      "state": {
+        "status": "DELIVERED",
+        "claimed_by": null,
+        "claim_token": null,
+        "claim_expires_at": null,
+        "delivered_at": "2026-08-12T15:35:57.886897"
+      }
+    },
+    {
+      "level": 32,
+      "pass": true,
+      "before": 1,
+      "after": 1,
+      "state": {
+        "status": "DELIVERED",
+        "claimed_by": null,
+        "claim_token": null,
+        "claim_expires_at": null,
+        "delivered_at": "2026-08-12T15:36:00.120150"
+      }
+    }
+  ]
+}

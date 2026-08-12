@@ -1,0 +1,52 @@
+ M .gitignore
+ M app/agent/inbound/page.tsx
+ M app/api/yai-studio/image-generator/assets/route.ts
+ M app/api/yai-studio/video-maker/render/route.ts
+ M app/api/yai/route.ts
+ M app/components/governance/AuthorityContextViewer.tsx
+ M eslint.config.mjs
+ M governance-core/authoritative_ledger.jsonl
+ M lib/evidence.ts
+ M lib/security/rate-limit.ts
+ M package-lock.json
+ M package.json
+ M public/linkedin/runtime-governance-series/SOCIALMEDIA_APP/app/api/auth/register/route.ts
+ M public/linkedin/runtime-governance-series/SOCIALMEDIA_APP/app/api/auth/verify-email/route.ts
+ M public/linkedin/runtime-governance-series/SOCIALMEDIA_APP/app/login/page.tsx
+ M public/linkedin/runtime-governance-series/SOCIALMEDIA_APP/app/signup/page.tsx
+ M public/linkedin/runtime-governance-series/SOCIALMEDIA_APP/lib/auth.ts
+ M public/linkedin/runtime-governance-series/SOCIALMEDIA_APP/lib/mailer.ts
+ M public/webchat-widget.js
+ M runtime/governance/authority-proof-repair-v1/regression-20260811T120827Z/runtime.log
+ M runtime/proofs/PMS4U_BOUNDARY_PROOF_V1/20260811_024550/00_PRECHECK/governance_runtime.log
+ M tsconfig.json
+?? app/agent/inbound/page.tsx.before-auth-fix
+?? app/allaatia/alaa.html
+?? app/api/yai-studio/image-generator/assets/route.ts.before-execution-gate
+?? app/api/yai-studio/image-generator/assets/route.ts.pre-governance
+?? app/bpbsolutionsltd/yai-studio/image-generator/ImageGeneratorClient.tsx.pre-governance
+?? deployment-notes.txt
+?? git_graph.txt
+?? git_history_full.txt
+?? governance-core/runtime/
+?? lib/governance/
+?? policies/
+?? repository_tree.txt
+?? runtime/governance/authority-atomicity-v1.2/V1_2_SEAL/pms4u-authority-atomicity-v1.2.tar
+?? runtime/governance/authority-atomicity-v1.2/run-20260811T190615Z/
+?? runtime/governance/authority-atomicity-v1.2/run-20260811T190731Z/
+?? runtime/governance/authority-atomicity-v1.2/run_atomicity_tests.py.before-db-path-fix-20260811T191814Z
+?? runtime/governance/authority-atomicity-v1.2/run_atomicity_tests.py.before-db-path-fix-v2-20260811T192159Z
+?? runtime/governance/authority-atomicity-v1.2/run_atomicity_tests.py.before-runtime-db-proof-20260811T192809Z
+?? runtime/governance/authority-freshness-v1.1/00_BASELINE/
+?? runtime/governance/authority-proof-repair-v1/POST_COMMIT_SEAL/
+?? runtime/governance/authority-proof-repair-v1/main.py.before-repair
+?? runtime/governance/authority-proof-repair-v1/main.py.before-repair.sha256
+?? runtime/governance/authority-proof-repair-v1/pre-adapter-fix-20260811T120328Z/
+?? runtime/governance/authority-proof-repair-v1/regression-20260811T115212Z/
+?? runtime/governance/authority-proof-repair-v1/regression-20260811T115816Z/
+?? runtime/governance/db-ledger-outbox-v1.4/V1_4_SEAL/pms4u-db-ledger-outbox-v1.4.tar
+?? runtime/governance/outbox-multiprocess-v1.5/V1_5_SEAL/pms4u-outbox-multiprocess-v1.5.tar
+?? runtime/governance/outbox-postgres-v1.6/
+?? runtime/governance/receipts/
+?? runtime/governance/transactional-atomicity-v1.3/V1_3_SEAL/pms4u-transactional-atomicity-v1.3.tar
