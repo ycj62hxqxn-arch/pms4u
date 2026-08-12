@@ -40,6 +40,27 @@ def ensure_projection_schema():
         for statement in alterations:
             connection.execute(text(statement))
 
+
+def ensure_outbox_claim_schema():
+    inspector = inspect(engine)
+    if "governance_ledger_outbox" not in inspector.get_table_names():
+        return
+    existing = {c["name"] for c in inspector.get_columns("governance_ledger_outbox")}
+    alterations = []
+    if "claimed_by" not in existing:
+        alterations.append("ALTER TABLE governance_ledger_outbox ADD COLUMN claimed_by VARCHAR(100)")
+    if "claimed_at" not in existing:
+        alterations.append("ALTER TABLE governance_ledger_outbox ADD COLUMN claimed_at DATETIME")
+    if "claim_expires_at" not in existing:
+        alterations.append("ALTER TABLE governance_ledger_outbox ADD COLUMN claim_expires_at DATETIME")
+    if "claim_token" not in existing:
+        alterations.append("ALTER TABLE governance_ledger_outbox ADD COLUMN claim_token VARCHAR(100)")
+    if alterations:
+        with engine.begin() as connection:
+            for statement in alterations:
+                connection.execute(text(statement))
+
+
 def get_db():
     db = SessionLocal()
     try:
@@ -51,3 +72,4 @@ def get_db():
 def init_db():
     Base.metadata.create_all(bind=engine)
     ensure_projection_schema()
+    ensure_outbox_claim_schema()

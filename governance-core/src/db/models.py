@@ -192,3 +192,8 @@ class GovernanceLedgerOutbox(Base):
         DateTime,
         nullable=True,
     )
+
+    claimed_by = Column(String(100), nullable=True, index=True)
+    claimed_at = Column(DateTime, nullable=True)
+    claim_expires_at = Column(DateTime, nullable=True, index=True)
+    claim_token = Column(String(100), nullable=True, index=True)

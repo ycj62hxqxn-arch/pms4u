@@ -1,0 +1,60 @@
+{
+  "concurrency": [
+    {
+      "n": 2,
+      "delivered": 1,
+      "ledger": 1,
+      "state": {
+        "status": "DELIVERED",
+        "claimed_by": null,
+        "claim_token": null
+      },
+      "pass": true
+    },
+    {
+      "n": 8,
+      "delivered": 1,
+      "ledger": 1,
+      "state": {
+        "status": "DELIVERED",
+        "claimed_by": null,
+        "claim_token": null
+      },
+      "pass": true
+    },
+    {
+      "n": 32,
+      "delivered": 1,
+      "ledger": 1,
+      "state": {
+        "status": "DELIVERED",
+        "claimed_by": null,
+        "claim_token": null
+      },
+      "pass": true
+    }
+  ],
+  "f0": {
+    "pass": true
+  },
+  "f1": {
+    "pass": true
+  },
+  "f2": {
+    "pass": true
+  },
+  "replays": [
+    {
+      "n": 2,
+      "pass": true
+    },
+    {
+      "n": 8,
+      "pass": true
+    },
+    {
+      "n": 32,
+      "pass": true
+    }
+  ]
+}

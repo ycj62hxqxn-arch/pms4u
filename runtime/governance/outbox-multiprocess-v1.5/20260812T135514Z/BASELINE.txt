@@ -1,0 +1,4 @@
+BASE_COMMIT=8fbb1951e4c4f05483db3d7aaa2c25314ea5b2a9
+BASE_TAG=pms4u-db-ledger-outbox-v1.4
+BRANCH=repair/outbox-multiprocess-claim-v1.5
+TIMESTAMP_UTC=20260812T135514Z

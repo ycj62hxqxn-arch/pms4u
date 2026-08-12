@@ -1,0 +1,5 @@
+8c3562ac193d43b749f24ebee7915651103f3561777a5e5fd85820bbd1558949  governance-core/src/api/main.py
+79cec0c2d44bfcf92d2034f5273f8d1e576bc50148bcc7ef68fe12100755fb69  governance-core/src/db/models.py
+e09badd29beda76e75e274cf2e6f5f9af075c69a664d89bb325004bd88853e16  governance-core/src/api/db_session.py
+6b2a7e4fdc0a12b63b2b602ba493f32f484002dd40441a729af334a7024024fd  governance-core/src/db/ledger.py
+9b01f38048840af35f0a64380d0ba0095a2ccdb0065171630003b781b7bef2af  governance-core/src/runtime/projection_rebuilder.py

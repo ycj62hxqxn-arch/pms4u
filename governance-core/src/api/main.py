@@ -1,7 +1,7 @@
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException, status, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from typing import List, Optional
 import uuid
@@ -361,113 +361,142 @@ def _ledger_contains_event_id(
     return False
 
 
-def _dispatch_authoritative_outbox_row(
-    db: Session,
-    outbox: GovernanceLedgerOutbox,
-) -> GovernanceLedgerOutbox:
-    """
-    Deliver one outbox receipt idempotently.
+def claim_authoritative_outbox_row(db: Session, outbox_id: str, worker_id: str, lease_seconds: int = 30):
+    now = datetime.utcnow()
+    expires = now + timedelta(seconds=lease_seconds)
+    token = str(uuid.uuid4())
+    result = db.execute(
+        update(GovernanceLedgerOutbox)
+        .where(
+            GovernanceLedgerOutbox.id == outbox_id,
+            (
+                GovernanceLedgerOutbox.status.in_(["PENDING", "FAILED_RETRYABLE"])
+            ) | (
+                (GovernanceLedgerOutbox.status == "CLAIMED")
+                & (GovernanceLedgerOutbox.claim_expires_at < now)
+            )
+        )
+        .values(status="CLAIMED", claimed_by=worker_id, claimed_at=now,
+                claim_expires_at=expires, claim_token=token)
+    )
+    if result.rowcount != 1:
+        db.rollback()
+        return None
+    db.commit()
+    return db.execute(
+        select(GovernanceLedgerOutbox).where(
+            GovernanceLedgerOutbox.id == outbox_id,
+            GovernanceLedgerOutbox.status == "CLAIMED",
+            GovernanceLedgerOutbox.claim_token == token,
+        )
+    ).scalar_one_or_none()
 
-    Durable order:
 
-      1. DB execution + outbox row already committed.
-      2. Detect prior ledger delivery by stable event_id.
-      3. Append authoritative receipt if absent.
-      4. Mark outbox DELIVERED.
+def _current_outbox_claim(db: Session, outbox_id: str, claim_token: str):
+    now = datetime.utcnow()
+    return db.execute(
+        select(GovernanceLedgerOutbox).where(
+            GovernanceLedgerOutbox.id == outbox_id,
+            GovernanceLedgerOutbox.status == "CLAIMED",
+            GovernanceLedgerOutbox.claim_token == claim_token,
+            GovernanceLedgerOutbox.claim_expires_at >= now,
+        )
+    ).scalar_one_or_none()
 
-    A crash after step 3 and before step 4 is recoverable because
-    step 2 prevents duplicate append during retry.
-    """
 
+def finalize_authoritative_outbox_delivery(db: Session, outbox_id: str, claim_token: str) -> bool:
+    now = datetime.utcnow()
+    result = db.execute(
+        update(GovernanceLedgerOutbox)
+        .where(
+            GovernanceLedgerOutbox.id == outbox_id,
+            GovernanceLedgerOutbox.status == "CLAIMED",
+            GovernanceLedgerOutbox.claim_token == claim_token,
+            GovernanceLedgerOutbox.claim_expires_at >= now,
+        )
+        .values(status="DELIVERED", delivered_at=now, last_error=None,
+                claimed_by=None, claimed_at=None, claim_expires_at=None, claim_token=None)
+    )
+    if result.rowcount != 1:
+        db.rollback()
+        return False
+    db.commit()
+    return True
+
+
+def _fail_authoritative_outbox_claim(db: Session, outbox_id: str, claim_token: str, error: str) -> bool:
+    result = db.execute(
+        update(GovernanceLedgerOutbox)
+        .where(
+            GovernanceLedgerOutbox.id == outbox_id,
+            GovernanceLedgerOutbox.status == "CLAIMED",
+            GovernanceLedgerOutbox.claim_token == claim_token,
+        )
+        .values(status="FAILED_RETRYABLE", last_error=error,
+                claimed_by=None, claimed_at=None, claim_expires_at=None, claim_token=None)
+    )
+    if result.rowcount != 1:
+        db.rollback()
+        return False
+    db.commit()
+    return True
+
+
+def _dispatch_authoritative_outbox_row(db: Session, outbox: GovernanceLedgerOutbox, *,
+    worker_id: Optional[str] = None, claim_token: Optional[str] = None,
+    lease_seconds: Optional[int] = None):
     if outbox.status == "DELIVERED":
         return outbox
-
-    outbox.attempt_count = (outbox.attempt_count or 0) + 1
-    outbox.last_error = None
-
-    payload = json.loads(outbox.receipt_payload_json)
-
+    worker_id = worker_id or f"worker-{os.getpid()}"
+    lease_seconds = lease_seconds or int(os.environ.get("OUTBOX_CLAIM_LEASE_SECONDS", "30"))
+    claimed = _current_outbox_claim(db,outbox.id,claim_token) if claim_token else claim_authoritative_outbox_row(db,outbox.id,worker_id,lease_seconds)
+    if claimed is None:
+        return None
+    claim_token = claimed.claim_token
+    _inject_transaction_fault("AFTER_OUTBOX_CLAIM_BEFORE_LEDGER_APPEND")
+    payload = json.loads(claimed.receipt_payload_json)
     try:
-        if not _ledger_contains_event_id(
-            AUTHORITATIVE_LEDGER_PATH,
-            outbox.event_id,
-        ):
+        if _current_outbox_claim(db,claimed.id,claim_token) is None:
+            return None
+        if not _ledger_contains_event_id(AUTHORITATIVE_LEDGER_PATH,claimed.event_id):
             _append_authoritative_receipt(**payload)
-
-        _inject_transaction_fault(
-            "AFTER_LEDGER_APPEND_BEFORE_OUTBOX_DELIVERED"
-        )
-
-        outbox.status = "DELIVERED"
-        outbox.delivered_at = datetime.utcnow()
-        outbox.last_error = None
-
-        db.commit()
-        db.refresh(outbox)
-
-        return outbox
-
+        _inject_transaction_fault("AFTER_LEDGER_APPEND_BEFORE_OUTBOX_DELIVERED")
+        if not finalize_authoritative_outbox_delivery(db,claimed.id,claim_token):
+            return None
+        return db.execute(select(GovernanceLedgerOutbox).where(GovernanceLedgerOutbox.id==claimed.id)).scalar_one_or_none()
     except TransactionalAtomicityFault:
-        # Intentionally leave the row PENDING for recovery.
         db.rollback()
         raise
-
     except Exception as exc:
         db.rollback()
-
-        # Record retry state in a fresh DB transaction.
-        fresh = db.execute(
-            select(GovernanceLedgerOutbox).where(
-                GovernanceLedgerOutbox.id == outbox.id
-            )
-        ).scalar_one_or_none()
-
-        if fresh is not None:
-            fresh.status = "FAILED_RETRYABLE"
-            fresh.attempt_count = (fresh.attempt_count or 0) + 1
-            fresh.last_error = str(exc)
-            db.commit()
-
+        _fail_authoritative_outbox_claim(db,claimed.id,claim_token,str(exc))
         raise
 
 
-def dispatch_pending_authoritative_outbox(
-    db: Session,
-    limit: int = 100,
-) -> dict:
-    """
-    Recover and retry pending authoritative ledger deliveries.
-
-    Suitable for startup recovery, explicit runtime recovery,
-    or test harness invocation.
-    """
-
-    rows = db.execute(
-        select(GovernanceLedgerOutbox)
+def dispatch_pending_authoritative_outbox(db: Session, limit: int = 100, *,
+    worker_id: Optional[str] = None, lease_seconds: Optional[int] = None) -> dict:
+    worker_id = worker_id or f"worker-{os.getpid()}"
+    now = datetime.utcnow()
+    ids = db.execute(
+        select(GovernanceLedgerOutbox.id)
         .where(
-            GovernanceLedgerOutbox.status.in_(
-                ["PENDING", "FAILED_RETRYABLE"]
-            )
+            GovernanceLedgerOutbox.status.in_(["PENDING","FAILED_RETRYABLE"])
+            | ((GovernanceLedgerOutbox.status=="CLAIMED") & (GovernanceLedgerOutbox.claim_expires_at < now))
         )
-        .order_by(GovernanceLedgerOutbox.created_at.asc())
-        .limit(limit)
+        .order_by(GovernanceLedgerOutbox.created_at.asc()).limit(limit)
     ).scalars().all()
-
-    delivered = 0
-    failed = 0
-
-    for row in rows:
+    delivered=failed=not_claimed=0
+    for outbox_id in ids:
+        row=db.execute(select(GovernanceLedgerOutbox).where(GovernanceLedgerOutbox.id==outbox_id)).scalar_one_or_none()
+        if row is None: continue
         try:
-            _dispatch_authoritative_outbox_row(db, row)
-            delivered += 1
+            result=_dispatch_authoritative_outbox_row(db,row,worker_id=worker_id,lease_seconds=lease_seconds)
+            if result is None: not_claimed += 1
+            elif result.status=="DELIVERED": delivered += 1
         except Exception:
             failed += 1
+    return {"selected":len(ids),"delivered":delivered,"failed":failed,"not_claimed":not_claimed,"worker_id":worker_id}
 
-    return {
-        "selected": len(rows),
-        "delivered": delivered,
-        "failed": failed,
-    }
 
 
 def _append_authoritative_receipt(

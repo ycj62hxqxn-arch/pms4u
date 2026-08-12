@@ -1,0 +1,20 @@
+governance-core/src/api/main.py:71:app = FastAPI(title="Constitutional Execution Runtime", version="1.0")
+governance-core/src/api/main.py:376:      4. Mark outbox DELIVERED.
+governance-core/src/api/main.py:382:    if outbox.status == "DELIVERED":
+governance-core/src/api/main.py:398:            "AFTER_LEDGER_APPEND_BEFORE_OUTBOX_DELIVERED"
+governance-core/src/api/main.py:401:        outbox.status = "DELIVERED"
+governance-core/src/api/main.py:405:        db.commit()
+governance-core/src/api/main.py:411:        # Intentionally leave the row PENDING for recovery.
+governance-core/src/api/main.py:426:            fresh.status = "FAILED_RETRYABLE"
+governance-core/src/api/main.py:429:            db.commit()
+governance-core/src/api/main.py:449:                ["PENDING", "FAILED_RETRYABLE"]
+governance-core/src/api/main.py:719:        db.flush()
+governance-core/src/api/main.py:921:            status="PENDING",
+governance-core/src/api/main.py:926:        db.flush()
+governance-core/src/api/main.py:934:        db.commit()
+governance-core/src/api/main.py:972:        projection_version=updated_proj.projection_version
+governance-core/src/api/main.py:1020:    projection_version: int
+governance-core/src/api/main.py:1046:        and projection.projection_version == len(events)
+governance-core/src/api/main.py:1146:            projection_version=repaired_projection.projection_version,
+governance-core/src/db/models.py:46:    projection_version = Column(Integer, nullable=False, default=1)
+governance-core/src/db/models.py:170:        default="PENDING",

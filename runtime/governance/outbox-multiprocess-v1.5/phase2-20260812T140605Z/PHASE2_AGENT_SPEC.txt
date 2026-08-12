@@ -1,0 +1,12 @@
+Implement PMS4U V1.5 multi-process outbox claiming on branch repair/outbox-multiprocess-claim-v1.5.
+Preserve V1.4 event_id idempotency. Add claimed_by, claimed_at, claim_expires_at, claim_token and CLAIMED state.
+Add idempotent existing-table schema migration.
+Claim must be atomic DB conditional UPDATE/CAS; do not use SELECT-then-Python-check as concurrency boundary.
+Only current unexpired claim_token may append/finalize. DELIVERED and FAILED_RETRYABLE transitions must be fenced by claim_token.
+Add fault AFTER_OUTBOX_CLAIM_BEFORE_LEDGER_APPEND.
+Create actual independent OS-process harness C2/C8/C32 plus F0 crash-after-claim, F1 stale-owner, F2 crash-after-ledger-append, F3 replay-after-delivered.
+Use isolated SQLite DB and test ledger only. Never mutate governance-core/authoritative_ledger.jsonl.
+State TEST_DATABASE_BACKEND=SQLite. Do not claim PostgreSQL, multi-host, or distributed atomicity.
+Run compile, git diff --check, regressions where available, canonical ledger hash comparison.
+Produce VERDICT.txt, CONCURRENCY_MATRIX.txt, FAULT_MATRIX_RESULTS.txt, REGRESSION_RESULTS.txt, DB_EVIDENCE.txt, LEDGER_EVIDENCE.txt, SOURCE_DIFF.patch, runtime logs, SHA256SUMS.txt.
+Do not commit, tag, push or deploy.

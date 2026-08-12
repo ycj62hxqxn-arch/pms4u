@@ -1,0 +1,53 @@
+     1	import os
+     2	from sqlalchemy import create_engine, inspect, text
+     3	from sqlalchemy.orm import sessionmaker
+     4	from contextlib import contextmanager
+     5	from src.db.models import Base
+     6	
+     7	# Determine Database strategy (Operational/Projection DB)
+     8	db_url = os.environ.get("DATABASE_URL")
+     9	if not db_url:
+    10	    db_url = "sqlite:///./governance.db"
+    11	elif db_url.startswith("sqlite://"):
+    12	    pass
+    13	elif "postgres" not in db_url:
+    14	    db_url = "sqlite:///./governance.db" # Fallback to local file for dev if not set
+    15	engine = create_engine(db_url, connect_args={"check_same_thread": False} if "sqlite" in db_url else {})
+    16	SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+    17	
+    18	
+    19	def ensure_projection_schema():
+    20	    inspector = inspect(engine)
+    21	    if "governance_projection_cache" not in inspector.get_table_names():
+    22	        return
+    23	
+    24	    existing_columns = {column["name"] for column in inspector.get_columns("governance_projection_cache")}
+    25	    alterations = []
+    26	
+    27	    if "last_event_hash" not in existing_columns:
+    28	        alterations.append("ALTER TABLE governance_projection_cache ADD COLUMN last_event_hash VARCHAR(64)")
+    29	    if "last_transition_id" not in existing_columns:
+    30	        alterations.append("ALTER TABLE governance_projection_cache ADD COLUMN last_transition_id VARCHAR(100)")
+    31	    if "last_evidence_id" not in existing_columns:
+    32	        alterations.append("ALTER TABLE governance_projection_cache ADD COLUMN last_evidence_id VARCHAR(100)")
+    33	    if "updated_at" not in existing_columns:
+    34	        alterations.append("ALTER TABLE governance_projection_cache ADD COLUMN updated_at DATETIME")
+    35	
+    36	    if not alterations:
+    37	        return
+    38	
+    39	    with engine.begin() as connection:
+    40	        for statement in alterations:
+    41	            connection.execute(text(statement))
+    42	
+    43	def get_db():
+    44	    db = SessionLocal()
+    45	    try:
+    46	        yield db
+    47	    finally:
+    48	        db.close()
+    49	
+    50	# For Testing / Local Development
+    51	def init_db():
+    52	    Base.metadata.create_all(bind=engine)
+    53	    ensure_projection_schema()

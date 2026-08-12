@@ -1,0 +1,261 @@
+344-        return False
+345-
+346-    with open(ledger_path, "r", encoding="utf-8") as f:
+347-        for line in f:
+348-            line = line.strip()
+349-
+350-            if not line:
+351-                continue
+352-
+353-            try:
+354-                entry = json.loads(line)
+355-            except Exception:
+356-                continue
+357-
+358-            if str(entry.get("event_id")) == str(event_id):
+359-                return True
+360-
+361-    return False
+362-
+363-
+364:def _dispatch_authoritative_outbox_row(
+365-    db: Session,
+366-    outbox: GovernanceLedgerOutbox,
+367-) -> GovernanceLedgerOutbox:
+368-    """
+369-    Deliver one outbox receipt idempotently.
+370-
+371-    Durable order:
+372-
+373-      1. DB execution + outbox row already committed.
+374-      2. Detect prior ledger delivery by stable event_id.
+375-      3. Append authoritative receipt if absent.
+376-      4. Mark outbox DELIVERED.
+377-
+378-    A crash after step 3 and before step 4 is recoverable because
+379-    step 2 prevents duplicate append during retry.
+380-    """
+381-
+382-    if outbox.status == "DELIVERED":
+383-        return outbox
+384-
+385-    outbox.attempt_count = (outbox.attempt_count or 0) + 1
+386-    outbox.last_error = None
+387-
+388-    payload = json.loads(outbox.receipt_payload_json)
+389-
+390-    try:
+391-        if not _ledger_contains_event_id(
+392-            AUTHORITATIVE_LEDGER_PATH,
+393-            outbox.event_id,
+394-        ):
+395-            _append_authoritative_receipt(**payload)
+396-
+397-        _inject_transaction_fault(
+398-            "AFTER_LEDGER_APPEND_BEFORE_OUTBOX_DELIVERED"
+399-        )
+400-
+401-        outbox.status = "DELIVERED"
+402-        outbox.delivered_at = datetime.utcnow()
+403-        outbox.last_error = None
+404-
+405-        db.commit()
+406-        db.refresh(outbox)
+407-
+408-        return outbox
+409-
+410-    except TransactionalAtomicityFault:
+411-        # Intentionally leave the row PENDING for recovery.
+412-        db.rollback()
+413-        raise
+414-
+415-    except Exception as exc:
+416-        db.rollback()
+417-
+418-        # Record retry state in a fresh DB transaction.
+419-        fresh = db.execute(
+420-            select(GovernanceLedgerOutbox).where(
+421-                GovernanceLedgerOutbox.id == outbox.id
+422-            )
+423-        ).scalar_one_or_none()
+424-
+425-        if fresh is not None:
+426-            fresh.status = "FAILED_RETRYABLE"
+427-            fresh.attempt_count = (fresh.attempt_count or 0) + 1
+428-            fresh.last_error = str(exc)
+429-            db.commit()
+430-
+431-        raise
+432-
+433-
+434:def dispatch_pending_authoritative_outbox(
+435-    db: Session,
+436-    limit: int = 100,
+437-) -> dict:
+438-    """
+439-    Recover and retry pending authoritative ledger deliveries.
+440-
+441-    Suitable for startup recovery, explicit runtime recovery,
+442-    or test harness invocation.
+443-    """
+444-
+445-    rows = db.execute(
+446-        select(GovernanceLedgerOutbox)
+447-        .where(
+448-            GovernanceLedgerOutbox.status.in_(
+449-                ["PENDING", "FAILED_RETRYABLE"]
+450-            )
+451-        )
+452-        .order_by(GovernanceLedgerOutbox.created_at.asc())
+453-        .limit(limit)
+454-    ).scalars().all()
+455-
+456-    delivered = 0
+457-    failed = 0
+458-
+459-    for row in rows:
+460-        try:
+461-            _dispatch_authoritative_outbox_row(db, row)
+462-            delivered += 1
+463-        except Exception:
+464-            failed += 1
+465-
+466-    return {
+467-        "selected": len(rows),
+468-        "delivered": delivered,
+469-        "failed": failed,
+470-    }
+471-
+472-
+473-def _append_authoritative_receipt(
+474-    *,
+475-    correlation_id: str,
+476-    entity_id: str,
+477-    from_state: str,
+478-    to_state: str,
+479-    actor_id: str,
+480-    authority_level: str,
+481-    authority_scope: str,
+482-    verdict: str,
+483-    mutation_state: str,
+484-    reason: str,
+485-    reason_code: str,
+486-    event_id: Optional[str] = None,
+487-    evidence_id: Optional[str] = None,
+488-    transition_id: Optional[str] = None,
+489-    business_event_id: Optional[str] = None,
+490-    workflow_id: Optional[str] = None,
+491-    domain_object_id: Optional[str] = None,
+492-    amount: Optional[float] = None,
+493-    currency: Optional[str] = None,
+494-    counterparty_id: Optional[str] = None,
+495-    consequence_domain: Optional[str] = None,
+496-) -> dict:
+497-    previous_hash = _authoritative_previous_hash(entity_id)
+498-    timestamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+499-
+500-    base_payload = {
+501-        "event_id": event_id or str(uuid.uuid4()),
+502-        "correlation_id": correlation_id,
+503-        "entity_id": entity_id,
+504-        "from": from_state,
+505-        "to": to_state,
+506-        "actor_id": actor_id,
+507-        "authority_level": authority_level,
+508-        "authority_scope": authority_scope,
+509-        "verdict": verdict,
+510-        "mutation_state": mutation_state,
+511-        "reason": reason,
+512-        "reason_code": reason_code,
+513-        "evidence_id": evidence_id or f"EVID-{uuid.uuid4().hex[:6].upper()}",
+514-        "transition_id": transition_id or f"TRX-{uuid.uuid4().hex[:6].upper()}",
+515-        "business_event_id": business_event_id,
+516-        "workflow_id": workflow_id,
+517-        "domain_object_id": domain_object_id,
+518-        "amount": amount,
+519-        "currency": currency,
+520-        "counterparty_id": counterparty_id,
+521-        "consequence_domain": consequence_domain,
+522-        "previous_hash": previous_hash,
+523-        "timestamp": timestamp,
+524-    }
+525-
+526-    canonical = json.dumps(base_payload, sort_keys=True, separators=(",", ":"))
+527-    event_hash = hashlib.sha256(canonical.encode()).hexdigest()
+528-    signature = verifier.sign_payload(event_hash)
+529-
+530-    entry = {
+531-        **base_payload,
+532-        "hash": event_hash,
+533-        "signature": signature,
+534-    }
+535-
+536-    ledger_path = AUTHORITATIVE_LEDGER_PATH
+537-    ledger_parent = os.path.dirname(ledger_path)
+538-    if ledger_parent:
+539-        os.makedirs(ledger_parent, exist_ok=True)
+540-
+541-    with open(ledger_path, "a") as f:
+542-        f.write(json.dumps(entry) + "\n")
+543-
+544-    return entry
+545-
+546-@app.post("/execution-request", response_model=ExecutionReceipt, status_code=201)
+547-def process_execution_request(req: ExecutionRequestSchema, request: Request, db: Session = Depends(get_db)):
+548-    correlation_id = getattr(request.state, "correlation_id", "TRACE-INTERNAL")
+549-
+550-    # Resolve the target transition before authority standing.
+551-    try:
+552-        authority_target = HuntState(req.requested_transition)
+553-    except ValueError:
+554-        authority_target = None
+555-
+556-    try:
+557-        authority_issued_at = _parse_authority_timestamp(req.authority_issued_at)
+558-        authority_expires_at = _parse_authority_timestamp(req.authority_expires_at)
+559-    except ValueError:
+560-        _authority_deny(
+561-            correlation_id=correlation_id,
+562-            req=req,
+563-            authority_level="UNVERIFIED",
+564-            authority_scope=req.consequence_domain or "UNSPECIFIED",
+565-            status_code=400,
+566-            reason="Invalid authority timestamp format.",
+567-            reason_code="AUTHORITY_TIMESTAMP_INVALID",
+568-        )
+569-
+570-    if authority_expires_at <= authority_issued_at:
+571-        _authority_deny(
+572-            correlation_id=correlation_id,
+573-            req=req,
+574-            authority_level="UNVERIFIED",
+575-            authority_scope=req.consequence_domain or "UNSPECIFIED",
+576-            status_code=400,
+577-            reason="Authority expiry must be later than issuance.",
+578-            reason_code="AUTHORITY_TIMESTAMP_INVALID",
+579-        )
+580-
+581-    now_utc = datetime.now(timezone.utc).replace(microsecond=0)
+582-    if authority_issued_at - now_utc > AUTHORITY_CLOCK_SKEW:
+583-        _authority_deny(
+584-            correlation_id=correlation_id,
+585-            req=req,
+586-            authority_level="UNVERIFIED",
+587-            authority_scope=req.consequence_domain or "UNSPECIFIED",
+588-            status_code=403,
+589-            reason="Authority is not yet valid.",
+590-            reason_code="AUTHORITY_NOT_YET_VALID",
+591-        )
+592-
+593-    if now_utc >= authority_expires_at:
+594-        _authority_deny(
+595-            correlation_id=correlation_id,
+596-            req=req,
+597-            authority_level="UNVERIFIED",
+598-            authority_scope=req.consequence_domain or "UNSPECIFIED",
+599-            status_code=403,
+600-            reason="Authority has expired.",
+601-            reason_code="AUTHORITY_EXPIRED",
+602-        )
+603-
+604-    canonical_issued_at = authority_issued_at.isoformat().replace("+00:00", "Z")

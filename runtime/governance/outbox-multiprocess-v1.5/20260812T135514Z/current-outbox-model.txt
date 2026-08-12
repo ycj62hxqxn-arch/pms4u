@@ -1,0 +1,92 @@
+103-        nullable=False,
+104-    )
+105-
+106-    consumed_at = Column(
+107-        DateTime,
+108-        nullable=False,
+109-        default=datetime.utcnow,
+110-    )
+111-
+112-
+113:class GovernanceLedgerOutbox(Base):
+114-    """
+115-    Transactional handoff between committed governance execution state
+116-    and the external authoritative ledger sink.
+117-
+118-    The row is created in the SAME database transaction as:
+119-      - authority nonce consumption
+120-      - execution-event persistence
+121-      - projection mutation
+122-
+123-    External ledger delivery occurs only after database commit.
+124-    """
+125-
+126-    __tablename__ = "governance_ledger_outbox"
+127-
+128-    id = Column(String(100), primary_key=True)
+129-
+130-    event_id = Column(
+131-        String(100),
+132-        nullable=False,
+133-        unique=True,
+134-        index=True,
+135-    )
+136-
+137-    correlation_id = Column(
+138-        String(100),
+139-        nullable=False,
+140-        index=True,
+141-    )
+142-
+143-    entity_id = Column(
+144-        String(100),
+145-        nullable=False,
+146-        index=True,
+147-    )
+148-
+149-    transition_id = Column(
+150-        String(100),
+151-        nullable=False,
+152-        index=True,
+153-    )
+154-
+155-    receipt_payload_json = Column(
+156-        Text,
+157-        nullable=False,
+158-    )
+159-
+160-    receipt_hash = Column(
+161-        String(64),
+162-        nullable=False,
+163-        unique=True,
+164-        index=True,
+165-    )
+166-
+167-    status = Column(
+168-        String(32),
+169-        nullable=False,
+170-        default="PENDING",
+171-        index=True,
+172-    )
+173-
+174-    attempt_count = Column(
+175-        Integer,
+176-        nullable=False,
+177-        default=0,
+178-    )
+179-
+180-    last_error = Column(
+181-        Text,
+182-        nullable=True,
+183-    )
+184-
+185-    created_at = Column(
+186-        DateTime,
+187-        nullable=False,
+188-        default=datetime.utcnow,
+189-    )
+190-
+191-    delivered_at = Column(
+192-        DateTime,
+193-        nullable=True,
+194-    )
