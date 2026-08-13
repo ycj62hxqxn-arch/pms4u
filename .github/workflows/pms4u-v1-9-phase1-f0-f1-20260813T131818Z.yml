@@ -1,0 +1,80 @@
+name: PMS4U V1.9 — Phase 1 F0 F1 Cross-Host Failure Recovery
+
+on:
+  push:
+    branches:
+      - proof/v1.9-phase1-f0-f1-20260813T131818Z
+    paths:
+      - .github/workflows/pms4u-v1-9-phase1-f0-f1-20260813T131818Z.yml
+      - runtime/governance/failure-boundary-v1.9/v19_phase1_worker.py
+      - runtime/governance/failure-boundary-v1.9/V1_9_PHASE1_SPEC.txt
+
+permissions:
+  contents: read
+
+jobs:
+  github-f0-f1-worker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SUPABASE_SESSION_POOLER_URI: ${{ secrets.SUPABASE_SESSION_POOLER_URI }}
+
+    steps:
+      - name: Checkout isolated Phase 1 branch
+        uses: actions/checkout@v6
+
+      - name: Runtime identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "GITHUB_HOSTED_RUNNER=YES"
+          echo "RUNNER_NAME=${RUNNER_NAME}"
+          echo "RUNNER_OS=${RUNNER_OS}"
+          echo "RUNNER_ARCH=${RUNNER_ARCH}"
+          echo "GITHUB_RUN_ID=${GITHUB_RUN_ID}"
+
+      - name: Verify canonical URI secret
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "${SUPABASE_SESSION_POOLER_URI:-}" || {
+            echo "SUPABASE_SESSION_POOLER_URI_PRESENT=FAIL"
+            exit 1
+          }
+          echo "SUPABASE_SESSION_POOLER_URI_PRESENT=PASS"
+
+      - name: Install PostgreSQL driver
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m pip install --disable-pip-version-check --quiet psycopg2-binary
+
+      - name: Compile Phase 1 worker
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m py_compile runtime/governance/failure-boundary-v1.9/v19_phase1_worker.py
+          echo "WORKER_COMPILE=PASS"
+
+      - name: Run GitHub F0/F1 worker
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 runtime/governance/failure-boundary-v1.9/v19_phase1_worker.py \
+            --mode github \
+            --schema "pms4u_v19_20260813T131818Z" \
+            --outbox-id "OUTBOX-V19-20260813T131818Z" \
+            --event-id "EVENT-V19-20260813T131818Z" \
+            --lease-seconds 8 \
+            --recovery-lease-seconds 30 \
+            --timeout 300
+
+      - name: GitHub Phase 1 verdict
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "V1_9_GITHUB_PHASE1_F0_F1=PASS"
+          echo "PRODUCTION_TABLE_MUTATION=NO"
+          echo "MERGE=NO"
+          echo "TAG=NO"
+          echo "DEPLOY=NO"

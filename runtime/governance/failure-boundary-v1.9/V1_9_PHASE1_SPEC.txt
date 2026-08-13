@@ -1,0 +1,96 @@
+PMS4U V1.9 — PHASE 1
+F0/F1 CROSS-HOST FAILURE RECOVERY PROOF
+
+SEALED BASE
+===========
+V1.8_TAG=pms4u-outbox-multihost-v1.8
+V1.8_SEAL_COMMIT=067368fede439f982cd8759e88b6649def593b52
+V1.8_PROOF_COMMIT=6662ece2cb3969641bc5420072ceb7563345f937
+
+PHASE 0 V2
+===========
+Mac canonical Session Pooler URI auth = PASS
+GitHub canonical Session Pooler URI auth = PASS
+Read-only preflight = PASS
+
+PHASE 1 OBJECTIVE
+=================
+Prove two cross-host failure properties against shared Supabase PostgreSQL:
+
+F0 — CLAIM OWNER CRASH BEFORE LEDGER APPEND
+  GitHub obtains the claim, commits it, then a child process terminates
+  immediately before authoritative ledger append/finalization.
+  Mac must observe:
+    - row remains CLAIMED while lease is live
+    - no ledger event exists
+    - no recovery occurs before lease expiry
+    - after expiry Mac atomically acquires recovery ownership
+    - exactly one ledger event is appended
+    - row reaches DELIVERED exactly once
+
+F1 — STALE OWNER FENCING AFTER LEASE EXPIRY
+  After Mac has recovered and delivered, GitHub reuses its old claim token.
+  Expected:
+    - stale finalization UPDATE affects 0 rows
+    - stale ledger append is not attempted
+    - final row remains DELIVERED
+    - authoritative test ledger contains exactly one event
+
+TEST TOPOLOGY
+=============
+Host A = physical Mac
+Host B = GitHub-hosted Ubuntu runner
+Shared backend = Supabase PostgreSQL Session Pooler
+
+TEST-ONLY DATABASE OBJECTS
+==========================
+A dedicated schema is created for this run:
+  pms4u_v19_<UTC timestamp>
+
+Inside it:
+  outbox
+  ledger
+  marks
+
+No production PMS4U tables are mutated.
+
+FAULT MODEL
+===========
+This Phase 1 uses process termination after a committed claim to simulate
+claim-owner crash. It does NOT yet simulate:
+  - OS/kernel crash
+  - VM loss
+  - full network partition
+  - Supabase outage
+  - multi-region failure
+
+CLAIM BOUNDARY
+==============
+A clean PASS may establish:
+  F0_CROSS_HOST_CLAIM_OWNER_CRASH_RECOVERY=PASS
+  F1_CROSS_HOST_STALE_OWNER_FENCING=PASS
+  SINGLE_DELIVERY_AFTER_RECOVERY=PASS
+  TEST_LEDGER_EXACTLY_ONCE=PASS
+
+It does NOT establish:
+  DISTRIBUTED_ATOMICITY
+  MULTI_REGION_ATOMICITY
+  CONSENSUS
+  LINEARIZABILITY
+  PARTITION_TOLERANCE
+
+MUTATION POLICY
+===============
+DATABASE_MUTATION=YES — TEST-ONLY SCHEMA/ROWS
+PRODUCTION_TABLE_MUTATION=NO
+GOVERNANCE_SOURCE_MODIFICATION=NO
+MAIN_BRANCH_MUTATION=NO
+MERGE=NO
+TAG=NO
+DEPLOY=NO
+
+CLEANUP POLICY
+==============
+On PASS, the dedicated test schema is dropped after local evidence is written.
+On failure, the schema is intentionally preserved for forensic inspection.
+
