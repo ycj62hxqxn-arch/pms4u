@@ -1,0 +1,85 @@
+PMS4U V1.9 — PHASE 3 V6
+TRANSPORT-RESILIENT DURABLE-WINNER PROOF
+
+PURPOSE
+=======
+V6 incorporates the V5 transport failure as an explicit failure boundary.
+
+V5 observed:
+- GitHub committed the F4 claim.
+- Mac observed a live lease and proved premature recovery was rejected.
+- Mac then lost its Supabase transport and exited on psycopg2 OperationalError.
+- GitHub later timed out waiting for mac/F4_RECOVERY_DELIVERED.
+- No governance invariant failure was established.
+
+V6 CORRECTIONS
+==============
+1. Every polling/claim/recovery operation uses a fresh disposable PostgreSQL
+   connection.
+2. psycopg2 OperationalError and InterfaceError during retryable reads/writes
+   are recorded as transport events and retried with bounded backoff.
+3. A dead connection is never reused or cleaned up as if it were healthy.
+4. Transport retry exhaustion is classified separately:
+      TRANSPORT_RETRY_EXHAUSTED
+   and is NOT converted into a lease/fencing invariant failure.
+5. F5 keeps the PostgreSQL-authoritative durable-winner model from V5.
+
+F4
+==
+GitHub:
+- commit initial CLAIM
+- intentionally perform no DB operations during the disconnect interval
+- later reconnect and attempt stale finalize
+
+Mac:
+- observe live lease
+- prove no recovery while lease live
+- tolerate transient DB transport loss
+- recover only after PostgreSQL lease expiry
+- append exactly one event
+- finalize DELIVERED
+- GitHub stale finalize must affect 0 rows
+
+F5
+==
+Stage A:
+- 8 Mac + 8 GitHub processes contend on one PENDING row
+- exactly one durable PostgreSQL CLAIM must exist
+- exactly one child exit code 97 must exist across both hosts
+- durable winning host must correlate with the exit-97 host
+
+Stage B:
+- after lease expiry, 8 Mac + 8 GitHub recovery children contend
+- recovery winner writes durable recovery-winner mark,
+  appends exactly one event, and finalizes DELIVERED in one transaction
+- final ledger count must be 1
+
+TRANSPORT CLAIM BOUNDARY
+========================
+A PASS may establish resilience to transient PostgreSQL client transport
+failures observed during this test harness.
+
+It does NOT establish:
+- real network partition tolerance
+- Supabase service outage tolerance generally
+- multi-region atomicity
+- distributed atomicity
+- consensus
+- linearizability
+- partition tolerance
+
+MUTATION BOUNDARY
+=================
+DATABASE_MUTATION=YES — TEST-ONLY TIMESTAMPED SCHEMA/ROWS
+PRODUCTION_TABLE_MUTATION=NO
+GOVERNANCE_SOURCE_MODIFICATION=NO
+MERGE=NO
+TAG=NO
+DEPLOY=NO
+
+CLEANUP
+=======
+PASS: evidence/hashes written, then test schema dropped.
+FAIL / HARNESS_TIMING_INVALID / TRANSPORT_RETRY_EXHAUSTED:
+test schema preserved for forensic inspection.
+
