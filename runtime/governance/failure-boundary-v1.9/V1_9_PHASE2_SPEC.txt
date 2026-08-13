@@ -1,0 +1,93 @@
+PMS4U V1.9 — PHASE 2
+F2/F3 CROSS-HOST POST-APPEND RECOVERY + REPLAY PROTECTION
+
+SEALED BASE
+===========
+V1.8_TAG=pms4u-outbox-multihost-v1.8
+V1.8_SEAL_COMMIT=067368fede439f982cd8759e88b6649def593b52
+V1.8_PROOF_COMMIT=6662ece2cb3969641bc5420072ceb7563345f937
+
+PHASE 1 ESTABLISHED
+===================
+F0_CROSS_HOST_CLAIM_OWNER_CRASH_RECOVERY=PASS
+F1_CROSS_HOST_STALE_OWNER_FENCING=PASS
+SINGLE_DELIVERY_AFTER_RECOVERY=PASS
+TEST_LEDGER_EXACTLY_ONCE=PASS
+
+PHASE 2 OBJECTIVE
+=================
+F2 — POST-APPEND CRASH RECOVERY
+GitHub claims a test outbox row, appends the authoritative test ledger event,
+commits both, then a child process terminates before outbox finalization.
+
+Mac must prove:
+- row remains CLAIMED while the original lease is live
+- ledger already contains exactly one event
+- recovery is impossible before lease expiry
+- recovery becomes possible only after lease expiry
+- replaying the same event_id during recovery inserts zero new ledger rows
+- finalization succeeds under the recovered claim
+- final ledger count remains exactly one
+
+F3 — CROSS-HOST REPLAY AFTER DELIVERED
+After Mac finalizes DELIVERED, GitHub replays the same operation.
+
+Expected:
+- GitHub cannot reacquire/recover a DELIVERED row
+- duplicate event_id append inserts zero rows
+- stale finalize affects zero rows
+- final status remains DELIVERED
+- final ledger count remains exactly one
+
+TIMING VALIDITY
+===============
+Initial GitHub lease = 45 seconds.
+Mac uses PostgreSQL server time to measure remaining lease.
+At least 15 seconds of live lease must remain before the early-recovery test.
+Otherwise the run is HARNESS_TIMING_INVALID, not a governance failure.
+
+TEST TOPOLOGY
+=============
+Host A = physical Mac
+Host B = GitHub-hosted Ubuntu runner
+Backend = Supabase PostgreSQL Session Pooler
+
+TEST-ONLY DATABASE OBJECTS
+==========================
+Dedicated timestamped schema:
+  outbox
+  ledger
+  marks
+
+No production PMS4U table is mutated.
+
+CLAIM BOUNDARY
+==============
+A clean PASS may establish:
+F2_CROSS_HOST_POST_APPEND_RECOVERY=PASS
+F3_CROSS_HOST_REPLAY_PROTECTION=PASS
+POST_APPEND_LEDGER_IDEMPOTENCY=PASS
+SINGLE_DELIVERY_AFTER_POST_APPEND_RECOVERY=PASS
+TEST_LEDGER_EXACTLY_ONCE=PASS
+
+It does NOT establish:
+DISTRIBUTED_ATOMICITY
+MULTI_REGION_ATOMICITY
+CONSENSUS
+LINEARIZABILITY
+PARTITION_TOLERANCE
+
+MUTATION BOUNDARY
+=================
+DATABASE_MUTATION=YES — TEST-ONLY SCHEMA/ROWS
+PRODUCTION_TABLE_MUTATION=NO
+GOVERNANCE_SOURCE_MODIFICATION=NO
+MERGE=NO
+TAG=NO
+DEPLOY=NO
+
+CLEANUP
+=======
+On PASS: write evidence/hashes, then drop the dedicated schema.
+On FAIL or HARNESS_TIMING_INVALID: preserve the schema for forensic inspection.
+
