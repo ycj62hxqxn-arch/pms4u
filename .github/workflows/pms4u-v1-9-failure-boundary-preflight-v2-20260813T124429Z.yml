@@ -1,0 +1,109 @@
+name: PMS4U V1.9 — Failure Boundary Preflight V2
+
+on:
+  push:
+    branches:
+      - proof/v1.9-failure-boundary-preflight-v2-20260813T124429Z
+    paths:
+      - .github/workflows/pms4u-v1-9-failure-boundary-preflight-v2-20260813T124429Z.yml
+      - runtime/governance/failure-boundary-v1.9/V1_9_PHASE0_V2_SPEC.txt
+
+permissions:
+  contents: read
+
+jobs:
+  github-canonical-uri-preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    env:
+      SUPABASE_SESSION_POOLER_URI: ${{ secrets.SUPABASE_SESSION_POOLER_URI }}
+
+    steps:
+      - name: Checkout isolated V1.9 branch
+        uses: actions/checkout@v6
+
+      - name: Runtime identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "GITHUB_HOSTED_RUNNER=YES"
+          echo "RUNNER_NAME=${RUNNER_NAME}"
+          echo "RUNNER_OS=${RUNNER_OS}"
+          echo "RUNNER_ARCH=${RUNNER_ARCH}"
+          echo "GITHUB_RUN_ID=${GITHUB_RUN_ID}"
+
+      - name: Verify canonical URI secret present
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "${SUPABASE_SESSION_POOLER_URI:-}" || {
+            echo "SUPABASE_SESSION_POOLER_URI_PRESENT=FAIL"
+            exit 1
+          }
+          echo "SUPABASE_SESSION_POOLER_URI_PRESENT=PASS"
+
+      - name: Install PostgreSQL client
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m pip install --disable-pip-version-check --quiet psycopg2-binary
+
+      - name: Exact GitHub to Supabase canonical URI auth
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os
+          import psycopg2
+          from urllib.parse import urlparse
+
+          url = os.environ["SUPABASE_SESSION_POOLER_URI"]
+          p = urlparse(url)
+
+          print("HOST =", p.hostname)
+          print("PORT =", p.port)
+          print("DATABASE =", p.path.lstrip("/"))
+          print("REQUESTED_USER =", p.username)
+          print("PASSWORD_PRESENT =", bool(p.password))
+
+          conn = psycopg2.connect(
+              url,
+              sslmode="require",
+              connect_timeout=15,
+          )
+
+          cur = conn.cursor()
+          cur.execute("""
+              SELECT
+                current_database(),
+                current_user,
+                inet_server_addr(),
+                inet_server_port()
+          """)
+          db, user, addr, port = cur.fetchone()
+
+          cur.execute("SELECT 1")
+          assert cur.fetchone()[0] == 1
+
+          conn.rollback()
+          conn.close()
+
+          print("CONNECTED_DATABASE =", db)
+          print("CONNECTED_USER =", user)
+          print("SERVER_ADDR =", addr)
+          print("SERVER_PORT =", port)
+          print("V1_9_GITHUB_CANONICAL_URI_AUTH=PASS")
+          PY
+
+      - name: Final phase zero V2 verdict
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "V1_9_PHASE0_V2_GITHUB_PREFLIGHT=PASS"
+          echo "DATABASE_MUTATION=NO"
+          echo "SCHEMA_MUTATION=NO"
+          echo "GOVERNANCE_SOURCE_MODIFICATION=NO"
+          echo "MERGE=NO"
+          echo "TAG=NO"
+          echo "DEPLOY=NO"

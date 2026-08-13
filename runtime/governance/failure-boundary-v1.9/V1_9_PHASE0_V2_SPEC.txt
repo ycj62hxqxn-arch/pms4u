@@ -1,0 +1,46 @@
+PMS4U V1.9 — DISTRIBUTED FAILURE-BOUNDARY PROOF
+PHASE 0 V2 — CANONICAL SESSION POOLER URI PREFLIGHT
+
+SEALED BASE
+===========
+V1.8_TAG=pms4u-outbox-multihost-v1.8
+V1.8_SEAL_COMMIT=067368fede439f982cd8759e88b6649def593b52
+V1.8_PROOF_COMMIT=6662ece2cb3969641bc5420072ceb7563345f937
+
+V1.9 PHASE 0 V2 PURPOSE
+=======================
+Replace reconstructed host/user/password connection assembly with the exact
+current Supabase Session Pooler URI on both Mac and GitHub.
+
+This phase remains read-only.
+
+PRECONDITION
+============
+GitHub repository secret:
+  SUPABASE_SESSION_POOLER_URI
+
+must contain the exact current Session Pooler URI that passes locally.
+
+READ-ONLY CHECKS
+================
+- local/remote V1.8 sealed tag target
+- V1.8 seal parentage
+- governance source boundary
+- Mac -> Supabase auth using full URI
+- GitHub -> Supabase auth using full URI
+- GitHub runner identity
+
+NO CLAIMS YET
+=============
+F0-F5 are NOT run in Phase 0 V2.
+
+NO MUTATION
+===========
+DATABASE_MUTATION=NO
+SCHEMA_MUTATION=NO
+GOVERNANCE_SOURCE_MODIFICATION=NO
+MAIN_BRANCH_MUTATION=NO
+MERGE=NO
+TAG=NO
+DEPLOY=NO
+
