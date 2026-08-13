@@ -1,0 +1,33 @@
+name: PMS4U V1.9 — Phase 1 V4 F0 F1 Cross-Host Recovery
+on:
+  push:
+    branches: [proof/v1.9-phase1-f0-f1-v4-20260813T132939Z]
+    paths:
+      - .github/workflows/pms4u-v1-9-phase1-v4-20260813T132939Z.yml
+      - runtime/governance/failure-boundary-v1.9/v19_phase1_v4_worker.py
+      - runtime/governance/failure-boundary-v1.9/V1_9_PHASE1_V4_SPEC.txt
+permissions:
+  contents: read
+jobs:
+  github-f0-f1:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SUPABASE_SESSION_POOLER_URI: ${{ secrets.SUPABASE_SESSION_POOLER_URI }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Runtime identity
+        run: |
+          echo "RUNNER_NAME=${RUNNER_NAME}"
+          echo "GITHUB_RUN_ID=${GITHUB_RUN_ID}"
+      - name: Verify URI secret
+        run: test -n "${SUPABASE_SESSION_POOLER_URI:-}"
+      - name: Install driver
+        run: python3 -m pip install --quiet psycopg2-binary
+      - name: Run GitHub F0/F1
+        run: |
+          python3 runtime/governance/failure-boundary-v1.9/v19_phase1_v4_worker.py \
+            --mode github --schema "pms4u_v19_20260813T132939Z" --outbox-id "OUTBOX-V19-20260813T132939Z" \
+            --event-id "EVENT-V19-20260813T132939Z" --lease-seconds 45 \
+            --recovery-lease-seconds 45 --min-early-window 15 \
+            --timeout 360

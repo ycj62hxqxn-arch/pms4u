@@ -1,0 +1,69 @@
+PMS4U V1.9 — PHASE 1 V4
+F0/F1 CROSS-HOST FAILURE RECOVERY PROOF
+
+Purpose
+=======
+Repair the Phase 1 harness timing boundary and strengthen F1.
+
+F0
+==
+GitHub commits a claim, then a child process terminates immediately before
+ledger append/finalization.
+
+Mac must prove:
+- the claim lease is still live using PostgreSQL server time
+- recovery is impossible while the lease is live
+- after lease expiry, Mac atomically acquires recovery ownership
+
+F1
+==
+After Mac acquires recovery ownership, but BEFORE Mac writes the ledger or
+finalizes delivery, GitHub retries with its stale owner/token.
+
+Expected:
+- row is still CLAIMED by Mac
+- Mac recovery lease is live
+- stale GitHub UPDATE affects 0 rows
+- only after stale-owner rejection is evidenced may Mac append and finalize
+
+This is stronger than testing a stale token after DELIVERED, because the row is
+still actively CLAIMED when the stale owner is fenced.
+
+Timing validity
+===============
+GitHub claim lease = 45 seconds.
+
+Mac calculates remaining lease time using PostgreSQL now(), not local host time.
+If fewer than 15 seconds remain when the early-recovery assertion begins, the
+run is classified HARNESS_TIMING_INVALID and is not treated as a governance
+failure.
+
+Claim boundary
+==============
+A clean PASS may establish:
+F0_CROSS_HOST_CLAIM_OWNER_CRASH_RECOVERY=PASS
+F1_CROSS_HOST_STALE_OWNER_FENCING=PASS
+SINGLE_DELIVERY_AFTER_RECOVERY=PASS
+TEST_LEDGER_EXACTLY_ONCE=PASS
+
+It does NOT establish:
+DISTRIBUTED_ATOMICITY
+MULTI_REGION_ATOMICITY
+CONSENSUS
+LINEARIZABILITY
+PARTITION_TOLERANCE
+
+Mutation boundary
+=================
+DATABASE_MUTATION=YES — dedicated test-only schema/rows
+PRODUCTION_TABLE_MUTATION=NO
+GOVERNANCE_SOURCE_MODIFICATION=NO
+MERGE=NO
+TAG=NO
+DEPLOY=NO
+
+Cleanup
+=======
+On PASS the dedicated schema is dropped after evidence is written.
+On FAIL or HARNESS_TIMING_INVALID the schema is preserved.
+
