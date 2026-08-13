@@ -1,0 +1,101 @@
+PMS4U V2.0 — R0 PHASE C
+DOCKER CONTAINER NETWORK-ISOLATION CROSS-HOST RECOVERY PROOF
+
+AUTHORITATIVE BASE
+==================
+V1.9 published repaired seal:
+  TAG=pms4u-failure-boundary-v1.9
+  SEAL=a1e97106dc2e6a7cd6547fb2051c07852678dc18
+
+V2.0 Phase 0:
+  d11b7f23ca8706f10f2634cf7dca7073777b0ca4
+
+R0 Phase B proof base:
+  9ae627414b45de6c7ec422a206fac4df6d3e5b1a
+
+PHASE C OBJECTIVE
+=================
+Move from a user-space proxy-path partition to a dedicated Docker container
+whose network attachment is physically removed at the Docker network layer.
+
+Topology:
+  Mac host controller ---------------------> Supabase PostgreSQL
+          |
+          +--> Docker subject container --> dedicated bridge --> Supabase
+  GitHub hosted runner --------------------> Supabase PostgreSQL
+
+Fault:
+  docker network disconnect -f <test-network> <subject-container>
+
+The subject container must then have no attached test network and must fail
+a direct TCP reachability probe to PostgreSQL.
+
+The Mac host controller and GitHub runner stay healthy.
+
+Sequence:
+1. Create isolated proof branch from the exact R0 Phase B proof commit.
+2. Create one timestamped test-only Supabase schema.
+3. Create one dedicated Docker bridge network and one disposable subject container.
+4. Install psycopg2-binary while the container is healthy.
+5. Subject container claims one PENDING outbox row with a bounded lease.
+6. Confirm the lease is live using the Mac host direct control channel.
+7. Disconnect the subject container from the dedicated Docker network.
+8. Prove:
+   - container network attachment removed
+   - subject cannot connect to PostgreSQL
+   - Mac host control channel remains healthy
+9. GitHub healthy host proves no recovery while lease is live.
+10. GitHub recovers only after PostgreSQL server-time lease expiry.
+11. GitHub appends one test ledger event and finalizes DELIVERED.
+12. Reconnect the subject container to the dedicated Docker network.
+13. The stale subject owner reconnects and attempts finalize.
+14. Stale finalize must affect zero rows.
+15. Final state must be DELIVERED and ledger count exactly one.
+
+PASS CLAIMS
+===========
+R0C_CONTAINER_NETWORK_PARTITION_OBSERVED=PASS
+R0C_SUBJECT_DB_UNREACHABLE_DURING_PARTITION=PASS
+R0C_CONTROL_CHANNEL_REMAINS_HEALTHY=PASS
+R0C_NO_RECOVERY_BEFORE_LEASE_EXPIRY=PASS
+R0C_HEALTHY_HOST_RECOVERY_AFTER_LEASE_EXPIRY=PASS
+R0C_STALE_OWNER_FENCED_AFTER_NETWORK_HEAL=PASS
+R0C_SINGLE_DELIVERY_AFTER_CONTAINER_PARTITION=PASS
+R0C_TEST_LEDGER_EXACTLY_ONCE=PASS
+R0C_CONTAINER_NETWORK_PARTITION_RECOVERY=PASS_WITHIN_TESTED_TOPOLOGY
+
+SCIENTIFIC LIMIT
+================
+This is a real container-level network isolation test, but it does NOT establish:
+NETWORK_PARTITION_TOLERANCE
+HOST_WIDE_NETWORK_PARTITION
+KERNEL_PACKET_FILTER_PARTITION
+MULTI_REGION_ATOMICITY
+DISTRIBUTED_ATOMICITY
+CONSENSUS
+LINEARIZABILITY
+
+MUTATION BOUNDARY
+=================
+DATABASE_MUTATION=YES — TEST-ONLY TIMESTAMPED SCHEMA/ROWS
+DOCKER_MUTATION=YES — TEST-ONLY NETWORK + DISPOSABLE CONTAINER
+PRODUCTION_TABLE_MUTATION=NO
+HOST_FIREWALL_MUTATION=NO
+HOST_ROUTE_MUTATION=NO
+GOVERNANCE_SOURCE_MODIFICATION=NO
+MERGE=NO
+TAG=NO
+DEPLOY=NO
+
+CLEANUP
+=======
+PASS:
+- hash evidence
+- drop test schema
+- remove disposable container
+- remove dedicated Docker network
+
+FAIL:
+- preserve database schema for forensic inspection
+- still remove disposable container/network to restore local environment
+

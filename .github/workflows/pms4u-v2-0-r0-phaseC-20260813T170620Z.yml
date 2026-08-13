@@ -1,0 +1,31 @@
+name: PMS4U V2.0 — R0 Phase C Docker Network Partition Recovery
+on:
+  push:
+    branches:
+      - proof/v2.0-r0-phaseC-20260813T170620Z
+    paths:
+      - .github/workflows/pms4u-v2-0-r0-phaseC-20260813T170620Z.yml
+      - runtime/governance/failure-boundary-v2.0/r0c_github_worker.py
+      - runtime/governance/failure-boundary-v2.0/V2_0_R0_PHASEC_SPEC.txt
+permissions:
+  contents: read
+jobs:
+  github-r0c-recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    env:
+      CONTROL_DATABASE_URL: ${{ secrets.SUPABASE_SESSION_POOLER_URI }}
+    steps:
+      - uses: actions/checkout@v6
+      - run: test -n "${CONTROL_DATABASE_URL:-}"
+      - run: python3 -m pip install --quiet psycopg2-binary
+      - run: python3 -m py_compile runtime/governance/failure-boundary-v2.0/r0c_github_worker.py
+      - name: Run R0C healthy-host recovery
+        run: |
+          python3 runtime/governance/failure-boundary-v2.0/r0c_github_worker.py \
+            --schema "pms4u_v20_r0c_20260813T170620Z" \
+            --outbox "OUTBOX-V20-R0C-20260813T170620Z" \
+            --event "EVENT-V20-R0C-20260813T170620Z" \
+            --recovery-lease-seconds 60 \
+            --min-early-window 20 \
+            --timeout 600
