@@ -1,0 +1,33 @@
+name: PMS4U V2.0 — R0 Phase B Proxy Path Partition Recovery
+on:
+  push:
+    branches:
+      - proof/v2.0-r0-phaseB-20260813T160846Z
+    paths:
+      - .github/workflows/pms4u-v2-0-r0-phaseB-20260813T160846Z.yml
+      - runtime/governance/failure-boundary-v2.0/r0_worker.py
+      - runtime/governance/failure-boundary-v2.0/V2_0_R0_PHASEB_SPEC.txt
+permissions:
+  contents: read
+jobs:
+  github-r0-recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CONTROL_DATABASE_URL: ${{ secrets.SUPABASE_SESSION_POOLER_URI }}
+    steps:
+      - uses: actions/checkout@v6
+      - run: test -n "${CONTROL_DATABASE_URL:-}"
+      - run: python3 -m pip install --quiet psycopg2-binary
+      - run: python3 -m py_compile runtime/governance/failure-boundary-v2.0/r0_worker.py
+      - name: Run healthy-host R0 recovery
+        run: |
+          python3 runtime/governance/failure-boundary-v2.0/r0_worker.py \
+            --mode github-recover \
+            --schema "pms4u_v20_r0_20260813T160846Z" \
+            --outbox "OUTBOX-V20-R0-20260813T160846Z" \
+            --event "EVENT-V20-R0-20260813T160846Z" \
+            --lease-seconds 45 \
+            --recovery-lease-seconds 45 \
+            --min-early-window 15 \
+            --timeout 420

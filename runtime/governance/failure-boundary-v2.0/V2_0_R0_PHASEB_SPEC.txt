@@ -1,0 +1,80 @@
+PMS4U V2.0 — R0 PHASE B
+CONTROLLED TEST-WORKER TRANSPORT-PATH PARTITION PROOF
+
+IMPORTANT SCIENTIFIC BOUNDARY
+=============================
+This test uses a dedicated local TCP proxy as the ONLY PostgreSQL path for the
+Mac subject worker. The harness controller itself retains a separate direct
+control channel to PostgreSQL for orchestration and evidence.
+
+During the fault window the proxy blackholes the subject worker's TCP stream and
+refuses effective forwarding. GitHub remains connected directly to Supabase.
+
+This establishes a controlled transport-path partition for the tested worker.
+It is NOT a host-wide network partition, kernel firewall partition, regional
+partition, or proof of general CAP partition tolerance.
+
+AUTHORITATIVE BASE
+==================
+V1.9 published seal:
+  pms4u-failure-boundary-v1.9
+  a1e97106dc2e6a7cd6547fb2051c07852678dc18
+
+V2.0 Phase 0:
+  d11b7f23ca8706f10f2634cf7dca7073777b0ca4
+
+R0 Phase A:
+  R0_SELECTED_HARNESS=LOCAL_TCP_PROXY
+  R0_NETWORK_PARTITION_HARNESS_FEASIBILITY=PASS
+
+PHASE B OBJECTIVE
+=================
+1. Create a test-only Supabase schema.
+2. Start a local TCP relay on 127.0.0.1:ephemeral-port.
+3. Mac subject worker connects to Supabase ONLY through the proxy.
+4. Mac subject commits a CLAIM with a bounded lease.
+5. Controller confirms live lease.
+6. Controller puts proxy into BLACKHOLE mode while keeping its own direct
+   control channel alive.
+7. GitHub worker, using direct Supabase access, proves:
+   - no recovery while lease is live
+   - recovery after server-time lease expiry
+   - exactly one ledger event
+   - final DELIVERED
+8. Controller heals the proxy path.
+9. Mac subject reconnects through the proxy using its stale owner/token and
+   attempts finalize.
+10. Stale finalize must affect 0 rows.
+11. Final state must be DELIVERED with ledger count exactly 1.
+
+PASS CLAIMS
+===========
+R0_WORKER_TRANSPORT_PATH_PARTITION_OBSERVED=PASS
+R0_NO_RECOVERY_BEFORE_LEASE_EXPIRY=PASS
+R0_HEALTHY_HOST_RECOVERY_AFTER_LEASE_EXPIRY=PASS
+R0_STALE_PARTITIONED_OWNER_FENCED_AFTER_HEAL=PASS
+R0_SINGLE_DELIVERY_AFTER_PATH_PARTITION=PASS
+R0_TEST_LEDGER_EXACTLY_ONCE=PASS
+R0_PROXY_PATH_PARTITION_RECOVERY=PASS_WITHIN_TESTED_TOPOLOGY
+
+STILL UNVERIFIED
+================
+NETWORK_PARTITION_TOLERANCE=UNVERIFIED
+HOST_WIDE_NETWORK_PARTITION=UNVERIFIED
+KERNEL_PACKET_FILTER_PARTITION=UNVERIFIED
+MULTI_REGION_ATOMICITY=UNVERIFIED
+DISTRIBUTED_ATOMICITY=UNVERIFIED
+CONSENSUS=UNVERIFIED
+LINEARIZABILITY=UNVERIFIED
+
+MUTATION BOUNDARY
+=================
+DATABASE_MUTATION=YES — TEST-ONLY TIMESTAMPED SCHEMA/ROWS
+PRODUCTION_TABLE_MUTATION=NO
+HOST_FIREWALL_MUTATION=NO
+HOST_ROUTE_MUTATION=NO
+GOVERNANCE_SOURCE_MODIFICATION=NO
+MERGE=NO
+TAG=NO
+DEPLOY=NO
+
