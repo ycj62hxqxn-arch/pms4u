@@ -1,0 +1,32 @@
+PMS4U V2.0 — R1 PHASE A
+MULTI-REGION TOPOLOGY PREFLIGHT
+
+AUTHORITATIVE BASE
+==================
+V1.9 published repaired seal:
+  TAG=pms4u-failure-boundary-v1.9
+  SEAL=a1e97106dc2e6a7cd6547fb2051c07852678dc18
+
+V2.0 Phase 0:
+  d11b7f23ca8706f10f2634cf7dca7073777b0ca4
+
+R0 Phase C successful proof:
+  631d9471b6f2a718edac64ce58c7d053673e00f1
+
+PURPOSE
+=======
+Determine whether the available execution environment can support a genuinely
+multi-region proof rather than only multi-host execution.
+
+Phase A is topology preflight only. It does not prove multi-region atomicity,
+failover, consensus, or linearizability.
+
+MUTATION BOUNDARY
+=================
+DATABASE_MUTATION=NO
+PRODUCTION_TABLE_MUTATION=NO
+GOVERNANCE_SOURCE_MODIFICATION=NO
+MERGE=NO
+TAG=NO
+DEPLOY=NO
+

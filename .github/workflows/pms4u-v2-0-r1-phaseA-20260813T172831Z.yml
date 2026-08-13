@@ -1,0 +1,37 @@
+name: PMS4U V2.0 — R1 Phase A Multi-Region Topology Preflight
+on:
+  push:
+    branches:
+      - proof/v2.0-r1-phaseA-20260813T172831Z
+    paths:
+      - .github/workflows/pms4u-v2-0-r1-phaseA-20260813T172831Z.yml
+      - runtime/governance/failure-boundary-v2.0/V2_0_R1_PHASEA_SPEC.txt
+      - runtime/governance/failure-boundary-v2.0/r1a_runner_probe.py
+permissions:
+  contents: read
+jobs:
+  runner-a:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      R1A_OUT: /tmp/r1a-a
+    steps:
+      - uses: actions/checkout@v6
+      - run: python3 runtime/governance/failure-boundary-v2.0/r1a_runner_probe.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: r1a-runner-a
+          path: /tmp/r1a-a/runner_probe.json
+
+  runner-b:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      R1A_OUT: /tmp/r1a-b
+    steps:
+      - uses: actions/checkout@v6
+      - run: python3 runtime/governance/failure-boundary-v2.0/r1a_runner_probe.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: r1a-runner-b
+          path: /tmp/r1a-b/runner_probe.json
