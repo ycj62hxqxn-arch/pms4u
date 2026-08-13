@@ -1,0 +1,38 @@
+PMS4U V1.9 — CAPABILITY MATRIX
+
+PROVEN / PASS WITHIN TESTED BOUNDARY
+====================================
+F0  Cross-host claim-owner crash recovery
+F1  Cross-host stale-owner fencing
+F2  Cross-host post-append crash recovery
+F3  Cross-host replay protection / event-id idempotency
+F4  Controlled client-side DB disconnection recovery
+F4  Stale reconnecting owner fenced
+F4  Transport-resilient final invariant
+F5  Durable single initial claim winner under 8+8 cross-host contention
+F5  Winning process termination correlated by exit 97 + durable DB ownership
+F5  Durable single recovery winner
+F5  Single delivery after winning-host process termination
+F5  Test ledger exactly once
+V1.8 multi-host PostgreSQL claiming base remains the sealed/published foundation.
+
+OBSERVED / BOUNDED
+==================
+Transient PostgreSQL client transport resilience = PASS within the tested V6 boundary.
+Physical Mac + GitHub-hosted Ubuntu VM + Supabase PostgreSQL Session Pooler topology tested.
+Test-only schemas were used; successful runs dropped their test schemas only after PASS.
+
+UNVERIFIED — DO NOT CLAIM
+=========================
+NETWORK_PARTITION_TOLERANCE
+DISTRIBUTED_ATOMICITY
+MULTI_REGION_ATOMICITY
+CONSENSUS
+LINEARIZABILITY
+GENERAL_FAILURE_FREE_OPERATION
+SUPABASE_SERVICE_OUTAGE_TOLERANCE_GENERALLY
+
+RELEASE BOUNDARY
+================
+This seal attests to the evidence above only.
+It does not promote any UNVERIFIED property to a proven capability.

@@ -1,0 +1,195 @@
+{
+  "base": {
+    "v1_8_proof_commit": "6662ece2cb3969641bc5420072ceb7563345f937",
+    "v1_8_seal_commit": "067368fede439f982cd8759e88b6649def593b52"
+  },
+  "claim_boundary": {
+    "consensus": "UNVERIFIED",
+    "distributed_atomicity": "UNVERIFIED",
+    "linearizability": "UNVERIFIED",
+    "multi_region_atomicity": "UNVERIFIED",
+    "network_partition_tolerance": "UNVERIFIED"
+  },
+  "phases": {
+    "phase1": {
+      "files": {
+        "PROOF_BRANCH.txt": {
+          "bytes": 44,
+          "sha256": "3067915694875edd675be02ecaabbd5dfbcab08a63ceb6421ddf24544dbed831"
+        },
+        "PROOF_BRANCH_COMMIT.txt": {
+          "bytes": 41,
+          "sha256": "52287d8db8f272bf9eab63c45a234cb840ef90c8c4b9349afa9616ca4385f8b2"
+        },
+        "RUN_ID.txt": {
+          "bytes": 31,
+          "sha256": "bec6fd899b98713ce2db989504046a5ee795baef7d4857166326e3adcc79f033"
+        },
+        "SHA256SUMS.txt": {
+          "bytes": 941,
+          "sha256": "847cd62b0a004933c8894836495af9ebacfcde7ca345f6cd3c4557cf5976fcbe"
+        },
+        "V1_9_PHASE1_V4_SPEC.txt": {
+          "bytes": 1875,
+          "sha256": "642b2d82f936cdcab8a8ad17e1fbffcc1b5c308cdb1369101a65daede5f60592"
+        },
+        "VERDICT.txt": {
+          "bytes": 434,
+          "sha256": "c8984f2b00e519fe47fbdd696c829e3a402a1a66bba17ba821e7919cb77653f6"
+        },
+        "final_state.json": {
+          "bytes": 1866,
+          "sha256": "443ded35745ae36ba87dc182feac6f7ae755cd7baf184bbdcbcc9ff7462dd5c1"
+        },
+        "github_workflow.yml": {
+          "bytes": 1307,
+          "sha256": "b3bd9ab3fe34b1bd40569c9a7c9e336631bcb4000d67c98aa1141d136a60cd81"
+        },
+        "mac.exit_code": {
+          "bytes": 2,
+          "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+        },
+        "mac.stderr.log": {
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "mac.stdout.log": {
+          "bytes": 351,
+          "sha256": "10c101f94a41347964a7923863988ca61f9974808bf28471a4fa92923cf3ab9c"
+        },
+        "v19_phase1_v4_worker.py": {
+          "bytes": 12748,
+          "sha256": "edb3a53701b688c8cc8a27134f28135e4802877552c08a51f82f340857618ff7"
+        }
+      },
+      "mac_exit_code": "0",
+      "proof_branch": "proof/v1.9-phase1-f0-f1-v4-20260813T132939Z",
+      "proof_branch_commit": "e27df978ab4f59b7bd99ae2fc99f9e02974182ab",
+      "run_id": "v19-phase1-v4-20260813T132939Z",
+      "source_directory": "/Users/alaaatia/pms4u/runtime/governance/failure-boundary-v1.9/phase1-v4-20260813T132939Z"
+    },
+    "phase2": {
+      "files": {
+        "PROOF_BRANCH.txt": {
+          "bytes": 41,
+          "sha256": "80ffa5846c1058f937bd2dcc275015adf0d3e5568aa2e534a1a73a2277fba26a"
+        },
+        "PROOF_BRANCH_COMMIT.txt": {
+          "bytes": 41,
+          "sha256": "b94340dc708cae9643b744ca14ec6c5412121dde64c803dd92a83c541f553987"
+        },
+        "RUN_ID.txt": {
+          "bytes": 28,
+          "sha256": "2e8e8796ca4200a72a1275a5f13ee2d62a06ab3b3a684b912863235acb5510d8"
+        },
+        "SHA256SUMS.txt": {
+          "bytes": 1019,
+          "sha256": "803c137b46395413dc1e22dd3a6862e08e07f5cb015ffae52270838b3ebbd653"
+        },
+        "TEST_SCHEMA.txt": {
+          "bytes": 30,
+          "sha256": "63eed653e4102b067c14ea7405ddf0f18972c347584bbd9b856f9eccbf3d1c2e"
+        },
+        "V1_9_PHASE2_SPEC.txt": {
+          "bytes": 2639,
+          "sha256": "1aa0832d9f9e5aeb4c8ee95d735d01f16c7d7ab916ffad3868aac5153fc3ef03"
+        },
+        "VERDICT.txt": {
+          "bytes": 561,
+          "sha256": "0f415bfd98cbe380c88584d32f4f967e9799785690e8b996ab64c0bee696fe99"
+        },
+        "final_state.json": {
+          "bytes": 1462,
+          "sha256": "3aa2daf363c6617761e487d2c9c6a2cd6f76d125908d47ea50c0e43f266e34b8"
+        },
+        "github_workflow.yml": {
+          "bytes": 1514,
+          "sha256": "ea58decf99d3031b155701c7572f970759c24b58e2ba7206ac9a97c46e702e03"
+        },
+        "mac.exit_code": {
+          "bytes": 2,
+          "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+        },
+        "mac.stderr.log": {
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "mac.stdout.log": {
+          "bytes": 392,
+          "sha256": "6643ac7fb912161ee0afa40317f260bd4f5a83bf6d79d8d07d1f2af34977630a"
+        },
+        "v19_phase2_worker.py": {
+          "bytes": 15986,
+          "sha256": "5f24fdc6f6777bc2ff9e012e8d8f1874c7a9b074b57ec7fa56a2f423920327cf"
+        }
+      },
+      "mac_exit_code": "0",
+      "proof_branch": "proof/v1.9-phase2-f2-f3-20260813T135355Z",
+      "proof_branch_commit": "8a99a385c671ffb0164fce8a0429adbc2ffa14c3",
+      "run_id": "v19-phase2-20260813T135355Z",
+      "source_directory": "/Users/alaaatia/pms4u/runtime/governance/failure-boundary-v1.9/phase2-20260813T135355Z"
+    },
+    "phase3_v6": {
+      "files": {
+        "PROOF_BRANCH.txt": {
+          "bytes": 38,
+          "sha256": "81c513a6f996e23ad4536a09b3f7297c8b1675087a6ad907c6ff4e8f0dd4a2e1"
+        },
+        "PROOF_BRANCH_COMMIT.txt": {
+          "bytes": 41,
+          "sha256": "577c1ca94d46a83a454664fac6b65ab1945dd7c41ced9704dbb916d898e20ae8"
+        },
+        "RUN_ID.txt": {
+          "bytes": 31,
+          "sha256": "31066a8f0d9fb9a73bae50bc551555e47cf0edef0f05420e45588e4d46ace49d"
+        },
+        "SHA256SUMS.txt": {
+          "bytes": 1025,
+          "sha256": "1a286676abf051938bffb92614b464b19ead95e0f94146fbf5e5d60c4944516b"
+        },
+        "TEST_SCHEMA.txt": {
+          "bytes": 32,
+          "sha256": "3af4ec05d05bdd8f177ec1d96635956346e6fad6d11e5ff0eed056454c7bd19c"
+        },
+        "V1_9_PHASE3_V6_SPEC.txt": {
+          "bytes": 2652,
+          "sha256": "c1b82899cbfbbff29803a57e76ab49b4f8e7c8405113712eda23500cd10d1759"
+        },
+        "VERDICT.txt": {
+          "bytes": 940,
+          "sha256": "455817c47d34cac108aef9eede47fe38c9ff49d69463c0be0e62c604b8198ea8"
+        },
+        "final_state.json": {
+          "bytes": 3343,
+          "sha256": "88f5d930203b0611a4c47b3f4912cbb71ec030d931461db8dcc260d67ef6ce86"
+        },
+        "github_workflow.yml": {
+          "bytes": 1481,
+          "sha256": "680e490499234a65a533f875743de7b56ec3af1f749ad394b4c08ca0bcfdd60c"
+        },
+        "mac.exit_code": {
+          "bytes": 2,
+          "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+        },
+        "mac.stderr.log": {
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "mac.stdout.log": {
+          "bytes": 777,
+          "sha256": "1be46a8e43a19ed6eaf07bc3277c0e27cee671eea5289f37af546a39a03799a2"
+        },
+        "v19_phase3_v6_worker.py": {
+          "bytes": 21141,
+          "sha256": "6811657780a6d8c8294df919015fc275212c8e0d13086c0de30f0cc47b087574"
+        }
+      },
+      "mac_exit_code": "0",
+      "proof_branch": "proof/v1.9-phase3-v6-20260813T150039Z",
+      "proof_branch_commit": "e9152d8a2c9b6e13de35736e0ffd04ae10767391",
+      "run_id": "v19-phase3-v6-20260813T150039Z",
+      "source_directory": "/Users/alaaatia/pms4u/runtime/governance/failure-boundary-v1.9/phase3-v6-20260813T150039Z"
+    }
+  },
+  "release": "PMS4U V1.9"
+}

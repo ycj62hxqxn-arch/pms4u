@@ -1,0 +1,19 @@
+PMS4U V1.9 — CLAIM BOUNDARY
+
+The V1.9 evidence establishes bounded cross-host recovery, fencing,
+post-append replay protection, durable winner selection, winner-process
+termination recovery, exactly-once test-ledger delivery, and resilience to
+transient PostgreSQL client transport failures within the tested topology.
+
+The V1.9 seal DOES NOT establish:
+- network partition tolerance
+- distributed atomicity
+- multi-region atomicity
+- consensus
+- linearizability
+- general outage tolerance
+- universal exactly-once execution across arbitrary external side effects
+
+MERGE=NO
+DEPLOY=NO
+REMOTE_TAG_PUSH=NO

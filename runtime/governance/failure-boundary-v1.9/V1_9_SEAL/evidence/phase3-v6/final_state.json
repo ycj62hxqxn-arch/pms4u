@@ -1,0 +1,158 @@
+{
+  "f4": {
+    "ledger_count": 1,
+    "status": "DELIVERED"
+  },
+  "f5": {
+    "ledger_count": 1,
+    "status": "DELIVERED"
+  },
+  "marks": [
+    {
+      "created_at": "2026-08-13T15:01:19.031648+00:00",
+      "host": "github",
+      "kind": "F4_CLAIMED_BEFORE_DISCONNECT",
+      "payload": {
+        "disconnect_seconds": 55,
+        "lease_expires_at": "2026-08-13T15:02:02.642080+00:00",
+        "owner": "GITHUB-F4:31713124626",
+        "remaining_seconds": 45.0,
+        "server_now": "2026-08-13T15:01:17.642080+00:00",
+        "token": "GHF4-f459fc5b871c4feeb6526b8136ab9ddd"
+      }
+    },
+    {
+      "created_at": "2026-08-13T15:02:18.073906+00:00",
+      "host": "mac",
+      "kind": "F4_RECOVERY_DELIVERED",
+      "payload": {
+        "ledger_count": 1
+      }
+    },
+    {
+      "created_at": "2026-08-13T15:02:23.784354+00:00",
+      "host": "github",
+      "kind": "F4_RECONNECT_STALE_REJECTED",
+      "payload": {
+        "rowcount": 0
+      }
+    },
+    {
+      "created_at": "2026-08-13T15:02:25.167377+00:00",
+      "host": "github",
+      "kind": "F5_CLAIM_READY",
+      "payload": {
+        "contenders": 8
+      }
+    },
+    {
+      "created_at": "2026-08-13T15:02:46.003561+00:00",
+      "host": "mac",
+      "kind": "F5_CLAIM_READY",
+      "payload": {
+        "contenders": 8
+      }
+    },
+    {
+      "created_at": "2026-08-13T15:02:48.792204+00:00",
+      "host": "coord",
+      "kind": "F5_GO_CLAIM",
+      "payload": {}
+    },
+    {
+      "created_at": "2026-08-13T15:02:53.398655+00:00",
+      "host": "github",
+      "kind": "F5_CLAIM_CHILD_EXITS",
+      "payload": {
+        "exitcodes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "created_at": "2026-08-13T15:03:01.585380+00:00",
+      "host": "mac",
+      "kind": "F5_CLAIM_CHILD_EXITS",
+      "payload": {
+        "exitcodes": [
+          0,
+          0,
+          0,
+          0,
+          97,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "created_at": "2026-08-13T15:03:42.794669+00:00",
+      "host": "coord",
+      "kind": "F5_GO_RECOVERY",
+      "payload": {}
+    },
+    {
+      "created_at": "2026-08-13T15:03:45.056457+00:00",
+      "host": "github",
+      "kind": "F5_DURABLE_RECOVERY_WINNER",
+      "payload": {
+        "idx": 6,
+        "owner": "GITHUB-REC-6-2349",
+        "token": "GITHUB-R-6-de6965915bf747b0b261602176d49d30"
+      }
+    },
+    {
+      "created_at": "2026-08-13T15:03:47.996469+00:00",
+      "host": "github",
+      "kind": "F5_RECOVERY_CHILD_EXITS",
+      "payload": {
+        "exitcodes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "created_at": "2026-08-13T15:03:59.507093+00:00",
+      "host": "mac",
+      "kind": "F5_RECOVERY_CHILD_EXITS",
+      "payload": {
+        "exitcodes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "created_at": "2026-08-13T15:04:09.586820+00:00",
+      "host": "mac",
+      "kind": "F5_FINAL_PASS",
+      "payload": {
+        "ledger_count": 1,
+        "status": "DELIVERED"
+      }
+    }
+  ],
+  "schema": "pms4u_v19_p3v6_20260813T150039Z",
+  "transport_marks": []
+}

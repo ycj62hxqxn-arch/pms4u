@@ -1,0 +1,58 @@
+{
+  "event_id": "EVENT-V19-20260813T132939Z",
+  "final_status": "DELIVERED",
+  "ledger_count": 1,
+  "marks": [
+    {
+      "created_at": "2026-08-13T13:30:09.486037+00:00",
+      "host": "github",
+      "kind": "F0_CLAIMED_AND_CRASHED",
+      "payload": {
+        "github_run_id": "31705196992",
+        "lease_expires_at": "2026-08-13T13:30:52.300419+00:00",
+        "owner": "GITHUB:31705196992:1",
+        "remaining_seconds": 43.949813,
+        "runner_name": "GitHub Actions 1000000140",
+        "server_now": "2026-08-13T13:30:08.350606+00:00",
+        "token": "GH-a1967da9547b47daa9a5117bb195ba71"
+      }
+    },
+    {
+      "created_at": "2026-08-13T13:30:57.383597+00:00",
+      "host": "mac",
+      "kind": "F0_RECOVERY_OWNED",
+      "payload": {
+        "lease_expires_at": "2026-08-13T13:31:38.945833+00:00",
+        "recovery_owner": "MAC:Alaas-MacBook-Pro.local",
+        "recovery_token": "MAC-fdbc02a5c0b749e2ad78232b6bac0f8a",
+        "remaining_seconds": 43.650706,
+        "server_now": "2026-08-13T13:30:55.295127+00:00"
+      }
+    },
+    {
+      "created_at": "2026-08-13T13:31:03.019594+00:00",
+      "host": "github",
+      "kind": "F1_STALE_OWNER_REJECTED",
+      "payload": {
+        "current_owner": "MAC:Alaas-MacBook-Pro.local",
+        "ledger_count_at_rejection": 0,
+        "old_owner": "GITHUB:31705196992:1",
+        "old_token": "GH-a1967da9547b47daa9a5117bb195ba71",
+        "stale_finalize_rowcount": 0,
+        "status_at_rejection": "CLAIMED"
+      }
+    },
+    {
+      "created_at": "2026-08-13T13:31:22.178419+00:00",
+      "host": "mac",
+      "kind": "F0_RECOVERY_DELIVERED",
+      "payload": {
+        "final_status": "DELIVERED",
+        "ledger_count": 1,
+        "recovery_owner": "MAC:Alaas-MacBook-Pro.local"
+      }
+    }
+  ],
+  "outbox_id": "OUTBOX-V19-20260813T132939Z",
+  "schema": "pms4u_v19_20260813T132939Z"
+}

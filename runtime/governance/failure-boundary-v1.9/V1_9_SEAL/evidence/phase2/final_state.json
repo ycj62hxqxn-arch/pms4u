@@ -1,0 +1,48 @@
+{
+  "event_id": "EVENT-V19-P2-20260813T135355Z",
+  "final_status": "DELIVERED",
+  "ledger_count": 1,
+  "marks": [
+    {
+      "created_at": "2026-08-13T13:54:33.705718+00:00",
+      "host": "github",
+      "kind": "F2_APPENDED_AND_CRASHED",
+      "payload": {
+        "github_run_id": "31707332060",
+        "lease_expires_at": "2026-08-13T13:55:15.889387+00:00",
+        "ledger_count": 1,
+        "owner": "GITHUB:31707332060:1",
+        "remaining_seconds": 43.604346,
+        "runner_name": "GitHub Actions 1000000141",
+        "server_now": "2026-08-13T13:54:32.285041+00:00",
+        "token": "GH-c01a116e9cc24acca3e4776bd7768bfa"
+      }
+    },
+    {
+      "created_at": "2026-08-13T13:55:40.373783+00:00",
+      "host": "mac",
+      "kind": "F2_RECOVERY_DELIVERED",
+      "payload": {
+        "duplicate_append_rowcount": 0,
+        "final_status": "DELIVERED",
+        "ledger_count": 1,
+        "recovery_owner": "MAC:Alaas-MacBook-Pro.local",
+        "recovery_token": "MAC-278c0958ed9545cf963374ea59bb0e1e"
+      }
+    },
+    {
+      "created_at": "2026-08-13T13:55:49.332957+00:00",
+      "host": "github",
+      "kind": "F3_REPLAY_REJECTED",
+      "payload": {
+        "duplicate_append_rowcount": 0,
+        "final_status": "DELIVERED",
+        "ledger_count": 1,
+        "reacquire_rowcount": 0,
+        "stale_finalize_rowcount": 0
+      }
+    }
+  ],
+  "outbox_id": "OUTBOX-V19-P2-20260813T135355Z",
+  "schema": "pms4u_v19_p2_20260813T135355Z"
+}
