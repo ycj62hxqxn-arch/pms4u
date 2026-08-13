@@ -1,0 +1,26 @@
+PMS4U V2.0 — INITIAL CLAIM BOUNDARY
+
+Inherited as proven only within V1.9 tested boundaries:
+- cross-host crash recovery
+- stale-owner fencing
+- post-append recovery
+- replay protection
+- controlled DB-client disconnection recovery
+- transient PostgreSQL client transport resilience
+- durable single-winner cross-host contention
+- winner-process termination recovery
+- exactly-once test-ledger delivery
+
+Still UNVERIFIED at V2.0 start:
+NETWORK_PARTITION_TOLERANCE=UNVERIFIED
+DISTRIBUTED_ATOMICITY=UNVERIFIED
+MULTI_REGION_ATOMICITY=UNVERIFIED
+CONSENSUS=UNVERIFIED
+LINEARIZABILITY=UNVERIFIED
+GENERAL_EXTERNAL_SIDE_EFFECT_EXACTLY_ONCE=UNVERIFIED
+
+DATABASE_MUTATION=NO
+PRODUCTION_TABLE_MUTATION=NO
+MERGE=NO
+TAG=NO
+DEPLOY=NO

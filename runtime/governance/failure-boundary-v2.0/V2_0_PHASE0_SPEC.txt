@@ -1,0 +1,99 @@
+PMS4U V2.0 — PHASE 0
+DISTRIBUTED FAILURE-BOUNDARY DEVELOPMENT BOOTSTRAP
+
+BASELINE
+========
+Authoritative published V1.9 tag:
+  pms4u-failure-boundary-v1.9
+
+Authoritative repaired V1.9 seal:
+  a1e97106dc2e6a7cd6547fb2051c07852678dc18
+
+V1.9 established within its tested boundary:
+- F0 cross-host claim-owner crash recovery
+- F1 stale-owner fencing
+- F2 post-append crash recovery
+- F3 replay protection / event-id idempotency
+- F4 controlled client-side DB disconnection recovery
+- F4 transient PostgreSQL client transport resilience
+- F5 durable single-winner contention
+- F5 recovery after winning-process termination
+- F5 exactly-once test-ledger delivery
+
+V2.0 DOES NOT inherit unverified claims as proven.
+
+V2.0 OPEN RESEARCH BOUNDARY
+===========================
+The following remain explicitly UNVERIFIED at V2.0 start:
+- NETWORK_PARTITION_TOLERANCE
+- DISTRIBUTED_ATOMICITY
+- MULTI_REGION_ATOMICITY
+- CONSENSUS
+- LINEARIZABILITY
+- GENERAL_EXTERNAL_SIDE_EFFECT_EXACTLY_ONCE
+
+PHASE 0 OBJECTIVE
+=================
+Create a clean, isolated V2.0 development line from the exact published V1.9
+seal, without modifying V1.9 and without deploying.
+
+Phase 0 must:
+1. verify the local and remote V1.9 annotated tag target
+2. verify the V1.9 repaired seal is self-contained
+3. verify the V1.9 claim boundary remains present
+4. create an isolated V2.0 worktree/branch
+5. write the V2.0 research boundary and capability roadmap
+6. commit only V2.0 boundary documents
+7. push only the isolated V2.0 development branch
+8. perform no merge, no tag, no deploy, no database mutation
+
+PROPOSED V2.0 RESEARCH PROGRAM
+==============================
+R0 — True Network Partition Harness
+  Real packet-level connectivity disruption between worker and PostgreSQL path.
+  Goal: distinguish client retry resilience from actual partition behavior.
+
+R1 — Dual-Region / Multi-Region Claiming
+  Independent workers in separate regions against a shared authoritative state.
+  Goal: measure claim/fencing behavior across real geographic latency.
+
+R2 — External Side-Effect Atomicity Boundary
+  Separate DB commit from external irreversible side effect.
+  Goal: formally model and test execute-once / compensate / reconcile behavior.
+
+R3 — Distributed Atomicity Candidate
+  Evaluate whether any stronger atomicity claim is supportable.
+  No claim is permitted without explicit evidence.
+
+R4 — Clock / Lease Adversity
+  Delayed workers, suspend/resume, monotonic-vs-server-time validation,
+  extreme lease skew, and long reconnect windows.
+
+R5 — Adversarial Replay / Duplicate Delivery
+  Cross-region replay, delayed stale workers, repeated event IDs, and
+  retry storms after recovery.
+
+R6 — Evidence/Receipt Portability
+  Verify that sealed receipts and proof manifests remain independently
+  reconstructible outside the originating host.
+
+V2.0 CLAIM GOVERNANCE
+=====================
+Each research stage must end in one of:
+  PASS_WITHIN_TESTED_BOUNDARY
+  FAIL
+  INCONCLUSIVE
+  HARNESS_INVALID
+  UNVERIFIED
+
+No stage may silently upgrade an UNVERIFIED property to PROVEN.
+
+MUTATION BOUNDARY
+=================
+DATABASE_MUTATION=NO
+PRODUCTION_TABLE_MUTATION=NO
+GOVERNANCE_SOURCE_MODIFICATION=NO
+MERGE=NO
+TAG=NO
+DEPLOY=NO
+
