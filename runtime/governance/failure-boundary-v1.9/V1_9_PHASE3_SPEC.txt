@@ -1,0 +1,109 @@
+PMS4U V1.9 — PHASE 3
+F4/F5 CROSS-HOST CONNECTIVITY-LOSS + WINNER-TERMINATION PROOF
+
+PREREQUISITES
+=============
+V1.8 sealed/published base remains:
+  TAG=pms4u-outbox-multihost-v1.8
+  SEAL_COMMIT=067368fede439f982cd8759e88b6649def593b52
+  PROOF_COMMIT=6662ece2cb3969641bc5420072ceb7563345f937
+
+V1.9 Phase 1:
+  F0_CROSS_HOST_CLAIM_OWNER_CRASH_RECOVERY=PASS
+  F1_CROSS_HOST_STALE_OWNER_FENCING=PASS
+
+V1.9 Phase 2:
+  F2_CROSS_HOST_POST_APPEND_RECOVERY=PASS
+  F3_CROSS_HOST_REPLAY_PROTECTION=PASS
+
+PHASE 3 OBJECTIVE
+=================
+
+F4 — CLIENT-SIDE DATABASE CONNECTIVITY LOSS AFTER CLAIM
+GitHub commits a claim, records the claim boundary, then deliberately performs
+no database operations for an outage interval longer than the claim lease.
+
+Mac must prove:
+- lease is live when first observed
+- recovery is impossible while lease is live
+- recovery succeeds only after PostgreSQL server time says lease expired
+- exactly one event is appended and final status becomes DELIVERED
+- GitHub reconnects later and its stale owner/token cannot finalize
+
+IMPORTANT CLAIM LIMIT:
+This is a controlled CLIENT-SIDE DB DISCONNECTION / UNAVAILABILITY simulation.
+It is NOT a real network partition, packet-drop test, Supabase outage, or proof
+of partition tolerance.
+
+F5 — WINNING HOST PROCESS TERMINATION DURING CROSS-HOST CONTENTION
+Mac and GitHub each spawn multiple independent contender processes.
+
+Stage A — claim contention:
+- both hosts become READY
+- Mac releases a shared DB barrier
+- 8 Mac + 8 GitHub child processes contend on one PENDING row
+- exactly one child may commit the initial CLAIM
+- the winning child terminates immediately after the committed claim
+- total initial claim winners across both hosts must equal exactly 1
+
+Stage B — recovery contention:
+- after the committed winning claim lease expires
+- Mac releases a second shared DB barrier
+- 8 Mac + 8 GitHub child processes contend to recover the expired CLAIM
+- exactly one recovery winner may acquire ownership
+- that winner appends one event and finalizes DELIVERED transactionally
+- total recovery winners across both hosts must equal exactly 1
+- final ledger count must equal 1
+
+TIMING
+======
+Claim lease = 45 seconds.
+Mac verifies lease validity using PostgreSQL server time.
+Minimum early-validation window = 15 seconds.
+
+TEST-ONLY STATE
+===============
+One dedicated timestamped schema with:
+  outbox
+  ledger
+  marks
+
+Two outbox rows:
+  F4 row
+  F5 row
+
+No production PMS4U table is mutated.
+
+CLAIM BOUNDARY
+==============
+A clean PASS may establish:
+  F4_CROSS_HOST_CLIENT_DB_DISCONNECTION_RECOVERY=PASS
+  F4_STALE_OWNER_AFTER_RECONNECT_FENCED=PASS
+  F5_CROSS_HOST_SINGLE_INITIAL_CLAIM_WINNER=PASS
+  F5_WINNER_TERMINATION_RECOVERY=PASS
+  F5_CROSS_HOST_SINGLE_RECOVERY_WINNER=PASS
+  F5_SINGLE_DELIVERY_AFTER_WINNER_TERMINATION=PASS
+  F5_TEST_LEDGER_EXACTLY_ONCE=PASS
+
+It does NOT establish:
+  NETWORK_PARTITION_TOLERANCE
+  DISTRIBUTED_ATOMICITY
+  MULTI_REGION_ATOMICITY
+  CONSENSUS
+  LINEARIZABILITY
+  GENERAL_FAILURE_FREE_OPERATION
+
+MUTATION BOUNDARY
+=================
+DATABASE_MUTATION=YES — TEST-ONLY SCHEMA/ROWS
+PRODUCTION_TABLE_MUTATION=NO
+GOVERNANCE_SOURCE_MODIFICATION=NO
+MERGE=NO
+TAG=NO
+DEPLOY=NO
+
+CLEANUP
+=======
+PASS: write evidence/hashes then drop schema.
+FAIL/HARNESS_TIMING_INVALID: preserve schema for forensic inspection.
+
