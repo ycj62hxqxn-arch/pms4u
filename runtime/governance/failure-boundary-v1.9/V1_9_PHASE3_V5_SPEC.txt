@@ -1,0 +1,82 @@
+PMS4U V1.9 — PHASE 3 V5
+F4/F5 CROSS-HOST CONNECTIVITY-LOSS + DURABLE WINNER TERMINATION PROOF
+
+FORENSIC BASIS
+===============
+Prior preserved schema:
+  pms4u_v19_p3_20260813T141059Z
+
+Observed durable F5 state:
+  STATUS=CLAIMED
+  CLAIM_OWNER=GITHUB-CLAIM-4-2431
+  CLAIM_TOKEN=GITHUB-C-4-ad7a22d4183e4d0bbd1fabb9993e5443
+  F5_LEDGER_COUNT=0
+
+Observed GitHub child exit codes:
+  [0,0,0,0,97,0,0,0]
+
+Observed parent queue result:
+  result_count=7
+  winner_count=0
+
+Conclusion:
+The winning GitHub child committed the CLAIM, then terminated with exit 97
+before multiprocessing.Queue flushed its winner notification. Therefore the
+parent-side queue winner count was a measurement false negative.
+
+V5 DESIGN CORRECTION
+====================
+PostgreSQL durable state is authoritative for determining the actual winner.
+
+The queue is used only for non-authoritative diagnostics.
+
+F5 Stage A:
+- 8 Mac + 8 GitHub child processes contend for one PENDING row
+- winning child commits CLAIM and exits 97
+- Mac reads durable PostgreSQL state after both hosts report child exit codes
+- exactly one durable CLAIM owner must exist
+- exactly one exit code 97 must exist across all 16 child processes
+- the durable owner host must match the host that produced exit code 97
+
+F5 Stage B:
+- after winner lease expiry, 8 Mac + 8 GitHub children contend for recovery
+- the recovery winner records its durable ownership and completes
+  ledger append + DELIVERED in one transaction
+- exactly one ledger row and final DELIVERED are authoritative
+- exactly one recovery winner is derived from durable final owner + marks,
+  not from an in-memory queue notification
+
+F4
+==
+Unchanged from Phase 3:
+controlled GitHub client-side DB unavailability after committed claim,
+Mac recovery after lease expiry, stale owner fenced after reconnect.
+
+CLAIM BOUNDARY
+==============
+A clean PASS may establish:
+  F4_CROSS_HOST_CLIENT_DB_DISCONNECTION_RECOVERY=PASS
+  F4_STALE_OWNER_AFTER_RECONNECT_FENCED=PASS
+  F5_DURABLE_SINGLE_INITIAL_CLAIM_WINNER=PASS
+  F5_WINNER_TERMINATION_EXIT97_CORRELATED=PASS
+  F5_DURABLE_SINGLE_RECOVERY_WINNER=PASS
+  F5_WINNER_TERMINATION_RECOVERY=PASS
+  F5_SINGLE_DELIVERY_AFTER_WINNER_TERMINATION=PASS
+  F5_TEST_LEDGER_EXACTLY_ONCE=PASS
+
+Still UNVERIFIED:
+  NETWORK_PARTITION_TOLERANCE
+  DISTRIBUTED_ATOMICITY
+  MULTI_REGION_ATOMICITY
+  CONSENSUS
+  LINEARIZABILITY
+
+MUTATION BOUNDARY
+=================
+DATABASE_MUTATION=YES — TEST-ONLY SCHEMA/ROWS
+PRODUCTION_TABLE_MUTATION=NO
+GOVERNANCE_SOURCE_MODIFICATION=NO
+MERGE=NO
+TAG=NO
+DEPLOY=NO
+

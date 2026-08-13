@@ -1,0 +1,30 @@
+name: PMS4U V1.9 — Phase 3 V5 Durable Winner Proof
+on:
+  push:
+    branches: [proof/v1.9-phase3-v5-f4-f5-20260813T142714Z]
+    paths:
+      - .github/workflows/pms4u-v1-9-phase3-v5-20260813T142714Z.yml
+      - runtime/governance/failure-boundary-v1.9/v19_phase3_v5_worker.py
+      - runtime/governance/failure-boundary-v1.9/V1_9_PHASE3_V5_SPEC.txt
+permissions:
+  contents: read
+jobs:
+  github-phase3-v5:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SUPABASE_SESSION_POOLER_URI: ${{ secrets.SUPABASE_SESSION_POOLER_URI }}
+    steps:
+      - uses: actions/checkout@v6
+      - run: test -n "${SUPABASE_SESSION_POOLER_URI:-}"
+      - run: python3 -m pip install --quiet psycopg2-binary
+      - run: python3 -m py_compile runtime/governance/failure-boundary-v1.9/v19_phase3_v5_worker.py
+      - name: Run GitHub Phase3 V5
+        run: |
+          python3 runtime/governance/failure-boundary-v1.9/v19_phase3_v5_worker.py \
+            --mode github --schema "pms4u_v19_p3v5_20260813T142714Z" \
+            --f4-outbox "OUTBOX-V19-F4-20260813T142714Z" --f4-event "EVENT-V19-F4-20260813T142714Z" \
+            --f5-outbox "OUTBOX-V19-F5-20260813T142714Z" --f5-event "EVENT-V19-F5-20260813T142714Z" \
+            --lease-seconds 45 --recovery-lease-seconds 45 \
+            --min-early-window 15 --disconnect-seconds 55 \
+            --contenders 8 --timeout 420
