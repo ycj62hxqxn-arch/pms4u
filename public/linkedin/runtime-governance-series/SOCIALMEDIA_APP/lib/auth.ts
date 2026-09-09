@@ -49,7 +49,7 @@ function getJwtSecret(): Uint8Array {
 
 export async function readUsers(): Promise<UserRecord[]> {
   try {
-    return store.readUsers() as UserRecord[];
+    return await store.readUsers();
   } catch (error) {
     console.error("[AUTH] readUsers failed:", {
       message: error instanceof Error ? error.message : String(error),
@@ -61,7 +61,7 @@ export async function readUsers(): Promise<UserRecord[]> {
 
 export async function writeUsers(users: UserRecord[]) {
   try {
-    store.writeUsers(users);
+    await store.writeUsers(users);
   } catch (error) {
     console.error("[AUTH] writeUsers failed:", {
       message: error instanceof Error ? error.message : String(error),

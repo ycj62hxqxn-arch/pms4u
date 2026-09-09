@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import type { KnowledgeGraph } from "../../lib/kge/types";
+import type { KnowledgeGraph } from "../../lib/kge/graph";
 import {
   buildDeterministicLayout,
   findShortestKnowledgePath,
@@ -40,6 +40,9 @@ const graph: KnowledgeGraph = {
       sourceNodeId: "evidence",
       targetNodeId: "claim",
       confidence: 0.9,
+      createdBy: "test",
+      createdAt: "2026-01-01T00:00:00.000Z",
+      metadata: {},
     },
     {
       id: "r2",
@@ -47,6 +50,9 @@ const graph: KnowledgeGraph = {
       sourceNodeId: "evidence",
       targetNodeId: "verifier",
       confidence: 0.8,
+      createdBy: "test",
+      createdAt: "2026-01-01T00:00:00.000Z",
+      metadata: {},
     },
   ],
 };

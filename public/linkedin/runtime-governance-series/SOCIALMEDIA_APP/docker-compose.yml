@@ -1,0 +1,19 @@
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: pulsenet
+      POSTGRES_USER: pulsenet
+      POSTGRES_PASSWORD: pulsenet_dev
+    ports:
+      - "5433:5432"
+    volumes:
+      - pulsenet_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pulsenet -d pulsenet"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pulsenet_postgres_data:

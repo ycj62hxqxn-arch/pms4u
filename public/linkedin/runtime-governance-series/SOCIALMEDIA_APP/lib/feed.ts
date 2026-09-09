@@ -55,7 +55,7 @@ export type PostRecord = {
 
 export async function readPosts(): Promise<PostRecord[]> {
   try {
-    const posts = store.readPosts() as PostRecord[];
+    const posts = await store.readPosts();
     return posts.sort((a, b) => {
       return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
     });
@@ -70,7 +70,7 @@ export async function readPosts(): Promise<PostRecord[]> {
 
 export async function writePosts(posts: PostRecord[]) {
   try {
-    store.writePosts(posts);
+    await store.writePosts(posts);
   } catch (error) {
     console.error("[FEED] writePosts failed:", {
       message: error instanceof Error ? error.message : String(error),
