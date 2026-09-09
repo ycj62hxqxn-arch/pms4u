@@ -9,7 +9,9 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test tests/**/*.test.ts",
-    "check": "npm run typecheck && npm run test && npm run lint && npm run build"
+    "check": "npm run typecheck && npm run test && npm run lint && npm run build",
+    "gxe:seed-telemetry": "node scripts/gxe-seed-telemetry.mjs",
+    "gxe:sync-telemetry": "node scripts/gxe-sync-telemetry.mjs"
   },
   "dependencies": {
     "@vercel/postgres": "^0.10.0",

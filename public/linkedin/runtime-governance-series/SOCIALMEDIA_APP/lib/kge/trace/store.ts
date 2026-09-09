@@ -3,7 +3,13 @@ import path from "node:path";
 import { hashReasoningTrace } from "./hash";
 import type { PersistedReasoningTrace, PersistReasoningTraceInput } from "./types";
 
-const ledgerPath = process.env.KGE_TRACE_LEDGER_PATH ?? path.join(process.cwd(), "data", "kge_reasoning_traces.jsonl");
+const defaultLedgerPath = path.resolve(
+  "data",
+  "kge_reasoning_traces.jsonl",
+);
+
+const ledgerPath =
+  process.env.KGE_TRACE_LEDGER_PATH ?? defaultLedgerPath;
 let writeQueue: Promise<void> = Promise.resolve();
 
 async function ensureLedger() {

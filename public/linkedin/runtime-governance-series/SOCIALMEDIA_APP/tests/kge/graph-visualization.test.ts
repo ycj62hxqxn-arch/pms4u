@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+
+import type { KnowledgeGraph } from "../../lib/kge/types";
 import {
   buildDeterministicLayout,
   findShortestKnowledgePath,
@@ -7,25 +9,64 @@ import {
   graphToMermaid,
 } from "../../lib/kge/visualization";
 
-const graph = {
+const graph: KnowledgeGraph = {
   nodes: [
-    { id: "claim", type: "CLAIM", label: "Claim" },
-    { id: "evidence", type: "EVIDENCE", label: "Evidence" },
-    { id: "verifier", type: "VERIFIER", label: "Verifier" },
+    {
+      id: "claim",
+      objectId: "claim",
+      type: "CLAIM",
+      label: "Claim",
+      metadata: {},
+    },
+    {
+      id: "evidence",
+      objectId: "evidence",
+      type: "EVIDENCE",
+      label: "Evidence",
+      metadata: {},
+    },
+    {
+      id: "verifier",
+      objectId: "verifier",
+      type: "VERIFIER",
+      label: "Verifier",
+      metadata: {},
+    },
   ],
   relations: [
-    { id: "r1", type: "SUPPORTS", sourceNodeId: "evidence", targetNodeId: "claim", confidence: 0.9 },
-    { id: "r2", type: "VERIFIED_BY", sourceNodeId: "evidence", targetNodeId: "verifier", confidence: 0.8 },
+    {
+      id: "r1",
+      type: "SUPPORTS",
+      sourceNodeId: "evidence",
+      targetNodeId: "claim",
+      confidence: 0.9,
+    },
+    {
+      id: "r2",
+      type: "VERIFIED_BY",
+      sourceNodeId: "evidence",
+      targetNodeId: "verifier",
+      confidence: 0.8,
+    },
   ],
 };
 
 test("graph layout is deterministic", () => {
-  assert.deepEqual(buildDeterministicLayout(graph), buildDeterministicLayout(graph));
+  assert.deepEqual(
+    buildDeterministicLayout(graph),
+    buildDeterministicLayout(graph),
+  );
 });
 
 test("path finder returns relation path", () => {
   const path = findShortestKnowledgePath(graph, "claim", "verifier");
-  assert.deepEqual(path?.nodeIds, ["claim", "evidence", "verifier"]);
+
+  assert.deepEqual(path?.nodeIds, [
+    "claim",
+    "evidence",
+    "verifier",
+  ]);
+
   assert.deepEqual(path?.relationIds, ["r1", "r2"]);
 });
 

@@ -39,3 +39,10 @@ data/kge_reasoning_traces.jsonl
 .gxe-compatibility-backup/
 .gxe-phase2-backup/
 .gxe-phase3-backup/
+.gxe-phase4-backup/
+.gxe-phase5-backup/
+.gxe-phase6-backup/
+
+# GXE runtime telemetry state
+data/gxe_telemetry_bridge_state.json
+data/gxe_telemetry_events.jsonl

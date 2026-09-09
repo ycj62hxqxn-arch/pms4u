@@ -158,3 +158,6 @@ export * from "./canonical";
 export * from "./types";
 export * from "./governance";
 export * from "./risk";
+export * from "./observatory";
+export * from "./telemetry";
+export * from "./telemetry-bridge";

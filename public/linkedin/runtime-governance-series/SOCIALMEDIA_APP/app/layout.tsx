@@ -1,13 +1,16 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 
+export const viewport: Viewport = {
+  themeColor: "#0f0f11",
+};
+
 export const metadata: Metadata = {
   title: "PulseNet — Social Platform",
   description: "Connect, share and grow on PulseNet — the modern social platform.",
-  themeColor: "#0f0f11",
 };
 
 export default function RootLayout({
