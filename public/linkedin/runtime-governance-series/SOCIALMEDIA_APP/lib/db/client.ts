@@ -11,16 +11,26 @@ export function getPool(): Pool {
     throw new Error("DATABASE_URL is not configured");
   }
 
-  pool = new Pool({
+  const sslSetting = process.env.DB_SSL?.toLowerCase();
+
+  const config = {
     connectionString,
-    ssl:
-      process.env.NODE_ENV === "production"
-        ? { rejectUnauthorized: false }
-        : undefined,
     max: Number(process.env.DB_POOL_MAX ?? 10),
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: 5_000,
-  });
+    ...(sslSetting === "true"
+      ? {
+          ssl: {
+            rejectUnauthorized:
+              process.env.DB_SSL_REJECT_UNAUTHORIZED !== "false",
+          },
+        }
+      : sslSetting === "false"
+        ? { ssl: false }
+        : {}),
+  };
+
+  pool = new Pool(config);
 
   return pool;
 }
@@ -29,7 +39,8 @@ export async function checkDatabaseConnection(): Promise<boolean> {
   try {
     await getPool().query("SELECT 1");
     return true;
-  } catch {
+  } catch (error) {
+    console.error("[readiness] PostgreSQL connection failed:", error);
     return false;
   }
 }
