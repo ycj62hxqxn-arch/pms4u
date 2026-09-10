@@ -2,6 +2,19 @@ import { store } from "./store";
 import bcrypt from "bcryptjs";
 import { SignJWT, jwtVerify } from "jose";
 import { createHash } from "node:crypto";
+export async function rotateEmailVerificationToken(
+  email: string,
+  rawToken: string,
+): Promise<UserRecord | null> {
+  const tokenHash = hashVerificationToken(rawToken);
+  const expiresAt = getVerificationTokenExpiryDate();
+
+  return store.rotateEmailVerificationToken(
+    email,
+    tokenHash,
+    expiresAt,
+  );
+}
 
 export type UserRecord = {
   id: string;
@@ -33,6 +46,7 @@ type PublicUser = Pick<
 
 const SESSION_COOKIE = "pulsenet_session";
 const DEFAULT_VERIFICATION_TOKEN_TTL_MS = 1000 * 60 * 60 * 24;
+
 
 function getErrorCode(error: unknown): unknown {
   if (

@@ -169,6 +169,27 @@ export const store = {
     }
   },
 
+
+async rotateEmailVerificationToken(
+  email: string,
+  tokenHash: string,
+  expiresAt: Date,
+): Promise<UserRecord | null> {
+  const result = await getPool().query<UserRow>(
+    `UPDATE users
+     SET verification_token = NULL,
+         verification_token_hash = $2,
+         verification_token_expires_at = $3
+     WHERE LOWER(email) = LOWER($1)
+       AND COALESCE(email_verified, FALSE) = FALSE
+     RETURNING *`,
+    [email, tokenHash, expiresAt.toISOString()],
+  );
+
+  if (!result.rowCount) return null;
+
+  return rowToUser(result.rows[0]);
+},
   async readPosts(): Promise<PostRecord[]> {
     const result = await getPool().query(
       "SELECT * FROM posts ORDER BY created_at DESC",
