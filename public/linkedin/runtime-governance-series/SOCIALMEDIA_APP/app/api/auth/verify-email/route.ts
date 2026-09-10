@@ -1,33 +1,44 @@
 import { NextResponse } from "next/server";
-import { createSessionToken, getSessionCookieName, readUsers, writeUsers } from "@/lib/auth";
+import { z } from "zod";
+import { consumeEmailVerificationToken, createSessionToken, getSessionCookieName } from "@/lib/auth";
 
-function getRedirectBase() {
-  if (process.env.NEXT_PUBLIC_APP_URL) return process.env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "");
-  if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`;
-  return "http://localhost:3000";
-}
+const invalidMessage = "This verification link is invalid, expired, or has already been used. If your account is already verified, you can sign in.";
+const verifyBodySchema = z.object({
+  token: z.string().trim().min(1).max(512),
+});
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
-  const token = url.searchParams.get("token");
+  const token = url.searchParams.get("token")?.trim();
 
-  if (!token) {
-    return NextResponse.redirect(`${getRedirectBase()}/login?verified=0&reason=missing_token`);
+  const verifyUrl = new URL("/verify-email", url.origin);
+
+  if (token) {
+    verifyUrl.searchParams.set("token", token);
   }
 
-  const users = await readUsers();
-  const user = users.find((u) => u.verificationToken === token);
+  return NextResponse.redirect(verifyUrl);
+}
+
+export async function POST(request: Request) {
+  const body = await request.json().catch(() => null);
+  const parsed = verifyBodySchema.safeParse(body);
+
+  if (!parsed.success) {
+    return NextResponse.json({ message: invalidMessage }, { status: 400 });
+  }
+
+  const user = await consumeEmailVerificationToken(parsed.data.token);
 
   if (!user) {
-    return NextResponse.redirect(`${getRedirectBase()}/login?verified=0&reason=invalid_token`);
+    return NextResponse.json({ message: invalidMessage }, { status: 400 });
   }
 
-  user.emailVerified = true;
-  user.verificationToken = undefined;
-  await writeUsers(users);
-
   const sessionToken = await createSessionToken(user);
-  const response = NextResponse.redirect(`${getRedirectBase()}/feed?verified=1`);
+  const response = NextResponse.json({
+    verified: true,
+    message: "Email verified successfully.",
+  });
   response.cookies.set(getSessionCookieName(), sessionToken, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",

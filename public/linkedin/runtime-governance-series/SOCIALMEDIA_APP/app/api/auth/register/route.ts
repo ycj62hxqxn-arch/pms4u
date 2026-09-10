@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import {
+  getVerificationTokenExpiryDate,
+  hashVerificationToken,
   hashPassword,
   readUsers,
   toPublicUser,
@@ -15,6 +17,10 @@ const registerSchema = z.object({
   password: z.string().min(8).max(100),
   acceptTerms: z.literal(true),
 });
+
+function canExposeVerificationLink() {
+  return process.env.NODE_ENV !== "production";
+}
 
 export async function POST(request: Request) {
   try {
@@ -34,6 +40,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ message: "Email already exists." }, { status: 409 });
     }
 
+    const verificationToken = randomUUID();
     const user = {
       id: randomUUID(),
       name,
@@ -41,7 +48,8 @@ export async function POST(request: Request) {
       passwordHash: await hashPassword(password),
       createdAt: new Date().toISOString(),
       emailVerified: false,
-      verificationToken: randomUUID(),
+      verificationTokenHash: hashVerificationToken(verificationToken),
+      verificationTokenExpiresAt: getVerificationTokenExpiryDate().toISOString(),
       termsAcceptedAt: new Date().toISOString(),
     };
 
@@ -50,7 +58,7 @@ export async function POST(request: Request) {
     const mailResult = await sendVerificationEmail({
       to: user.email,
       name: user.name,
-      token: user.verificationToken,
+      token: verificationToken,
     });
 
     const publicUser = toPublicUser(user);
@@ -58,7 +66,9 @@ export async function POST(request: Request) {
       {
         user: publicUser,
         message: "Signup successful. Please verify your email to activate your member profile.",
-        verificationLink: mailResult.fallback ? mailResult.verifyUrl : undefined,
+        verificationLink: canExposeVerificationLink() && mailResult.fallback
+          ? mailResult.verifyUrl
+          : undefined,
       },
       { status: 201 },
     );

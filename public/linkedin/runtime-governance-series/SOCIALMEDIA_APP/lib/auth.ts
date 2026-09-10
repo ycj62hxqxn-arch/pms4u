@@ -1,6 +1,7 @@
 import { store } from "./store";
 import bcrypt from "bcryptjs";
 import { SignJWT, jwtVerify } from "jose";
+import { createHash } from "node:crypto";
 
 export type UserRecord = {
   id: string;
@@ -10,6 +11,8 @@ export type UserRecord = {
   createdAt: string;
   emailVerified?: boolean;
   verificationToken?: string;
+  verificationTokenHash?: string;
+  verificationTokenExpiresAt?: string;
   termsAcceptedAt?: string;
   bio?: string;
   location?: string;
@@ -29,6 +32,7 @@ type PublicUser = Pick<
 >;
 
 const SESSION_COOKIE = "pulsenet_session";
+const DEFAULT_VERIFICATION_TOKEN_TTL_MS = 1000 * 60 * 60 * 24;
 
 function getErrorCode(error: unknown): unknown {
   if (
@@ -43,7 +47,16 @@ function getErrorCode(error: unknown): unknown {
 }
 
 function getJwtSecret(): Uint8Array {
-  const secret = process.env.NEXTAUTH_SECRET || process.env.JWT_SECRET || "pulsenet-dev-secret-change-in-prod";
+  const secret = process.env.NEXTAUTH_SECRET || process.env.JWT_SECRET;
+
+  if (!secret) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("JWT secret is not configured.");
+    }
+
+    return new TextEncoder().encode("pulsenet-dev-secret-change-in-prod");
+  }
+
   return new TextEncoder().encode(secret);
 }
 
@@ -53,9 +66,9 @@ export async function readUsers(): Promise<UserRecord[]> {
   } catch (error) {
     console.error("[AUTH] readUsers failed:", {
       message: error instanceof Error ? error.message : String(error),
-      stack: error instanceof Error ? error.stack : undefined,
+      code: getErrorCode(error),
     });
-    return [];
+    throw error;
   }
 }
 
@@ -113,4 +126,22 @@ export async function verifySessionToken(token: string) {
 
 export function getSessionCookieName() {
   return SESSION_COOKIE;
+}
+
+export function hashVerificationToken(token: string): string {
+  return createHash("sha256").update(token).digest("hex");
+}
+
+export function getVerificationTokenExpiryDate(now = new Date()): Date {
+  const ttlFromEnv = Number(process.env.EMAIL_VERIFICATION_TOKEN_TTL_MS ?? DEFAULT_VERIFICATION_TOKEN_TTL_MS);
+  const ttlMs = Number.isFinite(ttlFromEnv) && ttlFromEnv > 0
+    ? ttlFromEnv
+    : DEFAULT_VERIFICATION_TOKEN_TTL_MS;
+
+  return new Date(now.getTime() + ttlMs);
+}
+
+export async function consumeEmailVerificationToken(token: string): Promise<UserRecord | null> {
+  const tokenHash = hashVerificationToken(token);
+  return store.consumeEmailVerificationToken(tokenHash, token, new Date());
 }

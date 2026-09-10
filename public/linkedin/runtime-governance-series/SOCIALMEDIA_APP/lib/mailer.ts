@@ -12,7 +12,7 @@ function getAppUrl() {
 }
 
 export async function sendVerificationEmail(payload: VerificationPayload) {
-  const verifyUrl = `${getAppUrl()}/api/auth/verify-email?token=${encodeURIComponent(payload.token)}`;
+  const verifyUrl = `${getAppUrl()}/verify-email?token=${encodeURIComponent(payload.token)}`;
 
   // Minimal and reliable default path for serverless: log link if SMTP is not configured.
   const smtpHost = process.env.SMTP_HOST;
@@ -24,9 +24,8 @@ export async function sendVerificationEmail(payload: VerificationPayload) {
     .some((value) => String(value).includes("replace-with-real"));
 
   if (!smtpHost || !smtpUser || !smtpPass || !smtpFrom || hasPlaceholderCreds) {
-    console.info("[MAIL] Verification link (SMTP not configured):", {
+    console.info("[MAIL] SMTP not configured; verification email delivery skipped:", {
       to: payload.to,
-      verifyUrl,
     });
     return { delivered: false, fallback: true, verifyUrl };
   }
@@ -53,10 +52,9 @@ export async function sendVerificationEmail(payload: VerificationPayload) {
 
     return { delivered: true, fallback: false, verifyUrl };
   } catch (error) {
-    console.error("[MAIL] Delivery failed, using fallback verification link:", {
+    console.error("[MAIL] Delivery failed; fallback verification link generated:", {
       to: payload.to,
       message: error instanceof Error ? error.message : String(error),
-      verifyUrl,
     });
     return { delivered: false, fallback: true, verifyUrl };
   }

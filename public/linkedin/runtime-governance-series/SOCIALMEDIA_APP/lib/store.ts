@@ -10,6 +10,8 @@ type UserRow = {
   created_at: Date | string;
   email_verified: boolean | null;
   verification_token: string | null;
+  verification_token_hash: string | null;
+  verification_token_expires_at: Date | string | null;
   terms_accepted_at: Date | string | null;
   bio: string | null;
   location: string | null;
@@ -40,6 +42,8 @@ function rowToUser(row: UserRow): UserRecord {
     createdAt: iso(row.created_at),
     emailVerified: row.email_verified ?? undefined,
     verificationToken: row.verification_token ?? undefined,
+    verificationTokenHash: row.verification_token_hash ?? undefined,
+    verificationTokenExpiresAt: optionalIso(row.verification_token_expires_at),
     termsAcceptedAt: optionalIso(row.terms_accepted_at),
     bio: row.bio ?? undefined,
     location: row.location ?? undefined,
@@ -104,12 +108,12 @@ export const store = {
         await client.query(
           `INSERT INTO users (
             id, name, email, password_hash, created_at,
-            email_verified, verification_token, terms_accepted_at,
+            email_verified, verification_token, verification_token_hash, verification_token_expires_at, terms_accepted_at,
             bio, location, role, pms_member_id, pms_workspace,
             connected_to, avatar, website, followers, following
           ) VALUES (
-            $1,$2,$3,$4,$5,$6,$7,$8,$9,
-            $10,$11,$12,$13,$14::jsonb,$15,$16,$17::jsonb,$18::jsonb
+            $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,
+            $11,$12,$13,$14,$15,$16::jsonb,$17,$18,$19::jsonb,$20::jsonb
           )
           ON CONFLICT (id) DO UPDATE SET
             name = EXCLUDED.name,
@@ -118,6 +122,8 @@ export const store = {
             created_at = EXCLUDED.created_at,
             email_verified = EXCLUDED.email_verified,
             verification_token = EXCLUDED.verification_token,
+            verification_token_hash = EXCLUDED.verification_token_hash,
+            verification_token_expires_at = EXCLUDED.verification_token_expires_at,
             terms_accepted_at = EXCLUDED.terms_accepted_at,
             bio = EXCLUDED.bio,
             location = EXCLUDED.location,
@@ -137,6 +143,8 @@ export const store = {
             user.createdAt,
             user.emailVerified ?? null,
             user.verificationToken ?? null,
+            user.verificationTokenHash ?? null,
+            user.verificationTokenExpiresAt ?? null,
             user.termsAcceptedAt ?? null,
             user.bio ?? null,
             user.location ?? null,
@@ -253,5 +261,36 @@ export const store = {
     } finally {
       client.release();
     }
+  },
+
+  async consumeEmailVerificationToken(
+    tokenHash: string,
+    rawToken: string,
+    now: Date,
+  ): Promise<UserRecord | null> {
+    const result = await getPool().query<UserRow>(
+      `UPDATE users
+       SET email_verified = TRUE,
+           verification_token = NULL,
+           verification_token_hash = NULL,
+           verification_token_expires_at = NULL
+       WHERE COALESCE(email_verified, FALSE) = FALSE
+         AND (
+           verification_token_hash = $1
+           OR verification_token = $2
+         )
+         AND (
+           verification_token_expires_at IS NULL
+           OR verification_token_expires_at > $3
+         )
+       RETURNING *`,
+      [tokenHash, rawToken, now.toISOString()],
+    );
+
+    if (!result.rowCount) {
+      return null;
+    }
+
+    return rowToUser(result.rows[0]);
   },
 };
