@@ -14,4 +14,4 @@ WORKDIR /workspace/governance-core
 
 ENV PYTHONPATH=/workspace/governance-core:/workspace/governance-sdk
 
-CMD ["python", "-m", "uvicorn", "src.api.main:app", "--host", "0.0.0.0", "--port", "8080"]
+CMD ["sh", "-c", "python -m uvicorn src.api.main:app --host 0.0.0.0 --port ${PORT:-8080}"]
