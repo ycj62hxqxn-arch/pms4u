@@ -150,6 +150,7 @@ def canonical_authority_message(
         payload,
         sort_keys=True,
         separators=(",", ":"),
+        ensure_ascii=False,
     )
 
 
@@ -415,6 +416,7 @@ def evaluate(
         base_payload,
         sort_keys=True,
         separators=(",", ":"),
+        ensure_ascii=False,
     )
 
     receipt_hash = hashlib.sha256(
@@ -529,6 +531,7 @@ def verify_receipt(
         base_payload,
         sort_keys=True,
         separators=(",", ":"),
+        ensure_ascii=False,
     )
 
     expected_hash = hashlib.sha256(
