@@ -1,6 +1,6 @@
 from datetime import datetime
 import uuid
-from sqlalchemy import Column, String, DateTime, Integer
+from sqlalchemy import Column, String, DateTime, Integer, Text
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import declarative_base
 
@@ -49,3 +49,151 @@ class ProjectionEntity(Base):
     last_evidence_id = Column(String(100), nullable=True)
     last_updated = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class AuthorityNonce(Base):
+    """
+    Runtime replay-protection registry.
+
+    This table is deliberately separate from:
+      - governance_execution_events (immutable execution history)
+      - governance_projection_cache (rebuildable projection)
+
+    A nonce represents authorization freshness state, not a business
+    execution event.
+
+    The nonce value is globally unique. Insertion therefore acts as the
+    database-enforced replay boundary.
+    """
+    __tablename__ = "governance_authority_nonces"
+
+    nonce = Column(String(128), primary_key=True)
+
+    request_id = Column(
+        String(100),
+        nullable=False,
+        unique=True,
+        index=True,
+    )
+
+    authority_public_key_id = Column(
+        String(100),
+        nullable=False,
+        index=True,
+    )
+
+    entity_id = Column(
+        String(100),
+        nullable=False,
+        index=True,
+    )
+
+    requested_transition = Column(
+        String(50),
+        nullable=False,
+    )
+
+    issued_at = Column(
+        DateTime,
+        nullable=False,
+    )
+
+    expires_at = Column(
+        DateTime,
+        nullable=False,
+    )
+
+    consumed_at = Column(
+        DateTime,
+        nullable=False,
+        default=datetime.utcnow,
+    )
+
+
+class GovernanceLedgerOutbox(Base):
+    """
+    Transactional handoff between committed governance execution state
+    and the external authoritative ledger sink.
+
+    The row is created in the SAME database transaction as:
+      - authority nonce consumption
+      - execution-event persistence
+      - projection mutation
+
+    External ledger delivery occurs only after database commit.
+    """
+
+    __tablename__ = "governance_ledger_outbox"
+
+    id = Column(String(100), primary_key=True)
+
+    event_id = Column(
+        String(100),
+        nullable=False,
+        unique=True,
+        index=True,
+    )
+
+    correlation_id = Column(
+        String(100),
+        nullable=False,
+        index=True,
+    )
+
+    entity_id = Column(
+        String(100),
+        nullable=False,
+        index=True,
+    )
+
+    transition_id = Column(
+        String(100),
+        nullable=False,
+        index=True,
+    )
+
+    receipt_payload_json = Column(
+        Text,
+        nullable=False,
+    )
+
+    receipt_hash = Column(
+        String(64),
+        nullable=False,
+        unique=True,
+        index=True,
+    )
+
+    status = Column(
+        String(32),
+        nullable=False,
+        default="PENDING",
+        index=True,
+    )
+
+    attempt_count = Column(
+        Integer,
+        nullable=False,
+        default=0,
+    )
+
+    last_error = Column(
+        Text,
+        nullable=True,
+    )
+
+    created_at = Column(
+        DateTime,
+        nullable=False,
+        default=datetime.utcnow,
+    )
+
+    delivered_at = Column(
+        DateTime,
+        nullable=True,
+    )
+
+    claimed_by = Column(String(100), nullable=True, index=True)
+    claimed_at = Column(DateTime, nullable=True)
+    claim_expires_at = Column(DateTime, nullable=True, index=True)
+    claim_token = Column(String(100), nullable=True, index=True)

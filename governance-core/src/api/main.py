@@ -1,20 +1,23 @@
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException, status, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
-from sqlalchemy import select
+from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
 from typing import List, Optional
 import uuid
 import os
 import json
 import hashlib
+from datetime import datetime, timezone, timedelta
 
 from .db_session import get_db, engine, init_db
-from src.db.models import Base, ExecutionEvent, ProjectionEntity
+from src.db.models import Base, ExecutionEvent, ProjectionEntity, AuthorityNonce, GovernanceLedgerOutbox
 from src.db.ledger import EventSourcedLedger
 from src.api.websocket_bus import bus
 from governance_sdk.ui_contracts import GovernanceEventUI, ExecutionTraceViewerProps, ConstitutionalEventBusMessage
 
 from src.api.crypto_verification import verifier
+from src.crypto.signer_registry import registry
 from src.runtime.replay_engine import ReplayEngine
 from src.runtime.projection_rebuilder import ProjectionRebuilder
 from pydantic import BaseModel
@@ -38,6 +41,31 @@ AUTHORITY_SCOPES: dict = {
         "error": "EXPORT_APPROVED requires Level_2 authority. Provide an authority_token prefixed with 'super'."
     }
 }
+
+
+# PMS4U_TRANSACTIONAL_ATOMICITY_V1_3
+class TransactionalAtomicityFault(RuntimeError):
+    pass
+
+
+def _inject_transaction_fault(point: str) -> None:
+    """
+    Deterministic test-only fault injection.
+
+    Inert unless:
+      APP_ENV=test
+      and
+      PMS4U_FAULT_INJECTION=<point>
+    """
+    if os.environ.get("APP_ENV") != "test":
+        return
+
+    configured = os.environ.get("PMS4U_FAULT_INJECTION")
+
+    if configured == point:
+        raise TransactionalAtomicityFault(
+            f"PMS4U_FAULT_INJECTION:{point}"
+        )
 
 
 app = FastAPI(title="Constitutional Execution Runtime", version="1.0")
@@ -194,7 +222,13 @@ class ExecutionRequestSchema(BaseModel):
     entity_id: str
     requested_transition: HuntState
     actor: str
-    authority_token: str
+    authority_token: Optional[str] = None
+    authority_public_key_id: str
+    authority_signature: str
+    request_id: str
+    authority_nonce: str
+    authority_issued_at: str
+    authority_expires_at: str
     reason: str
     business_event_id: Optional[str] = None
     workflow_id: Optional[str] = None
@@ -206,7 +240,74 @@ class ExecutionRequestSchema(BaseModel):
     decision_reason_code: Optional[str] = None
 
 
-def _authoritative_previous_hash(entity_id: str, ledger_path: str = "authoritative_ledger.jsonl") -> str:
+AUTHORITATIVE_LEDGER_PATH = os.environ.get(
+    "AUTHORITATIVE_LEDGER_PATH",
+    "authoritative_ledger.jsonl",
+)
+
+AUTHORITY_CLOCK_SKEW = timedelta(
+    seconds=int(os.environ.get("AUTHORITY_CLOCK_SKEW_SECONDS", "300"))
+)
+
+
+def _parse_authority_timestamp(value: str) -> datetime:
+    raw_value = value.strip()
+    normalized = raw_value[:-1] + "+00:00" if raw_value.endswith("Z") else raw_value
+    parsed = datetime.fromisoformat(normalized)
+    if parsed.tzinfo is None:
+        raise ValueError("Timestamp must be timezone-aware")
+    return parsed.astimezone(timezone.utc).replace(microsecond=0)
+
+
+def _canonical_authority_timestamp(value: str) -> str:
+    return _parse_authority_timestamp(value).isoformat().replace("+00:00", "Z")
+
+
+def _authority_deny(
+    *,
+    correlation_id: str,
+    req: ExecutionRequestSchema,
+    authority_level: str,
+    authority_scope: str,
+    status_code: int,
+    reason: str,
+    reason_code: str,
+) -> None:
+    _append_authoritative_receipt(
+        correlation_id=correlation_id,
+        entity_id=req.entity_id,
+        from_state="UNKNOWN",
+        to_state=str(req.requested_transition),
+        actor_id=req.actor,
+        authority_level=authority_level,
+        authority_scope=authority_scope,
+        verdict="DENY",
+        mutation_state="FROZEN",
+        reason=reason,
+        reason_code=reason_code,
+        business_event_id=req.business_event_id,
+        workflow_id=req.workflow_id,
+        domain_object_id=req.domain_object_id,
+        amount=req.amount,
+        currency=req.currency,
+        counterparty_id=req.counterparty_id,
+        consequence_domain=req.consequence_domain,
+    )
+    raise HTTPException(status_code=status_code, detail=reason_code)
+
+
+def _classify_nonce_integrity_error(error: IntegrityError) -> tuple[int, str]:
+    message = str(error.orig).lower()
+    if "request_id" in message:
+        return 409, "AUTHORITY_REQUEST_REPLAY"
+    return 409, "AUTHORITY_NONCE_REPLAY"
+
+
+def _authoritative_previous_hash(
+    entity_id: str,
+    ledger_path: str | None = None,
+) -> str:
+    ledger_path = ledger_path or AUTHORITATIVE_LEDGER_PATH
     if not os.path.exists(ledger_path):
         return "GENESIS"
 
@@ -224,6 +325,178 @@ def _authoritative_previous_hash(entity_id: str, ledger_path: str = "authoritati
             if row.get("entity_id") == entity_id and row.get("hash"):
                 last_hash = row.get("hash")
     return last_hash
+
+
+
+# PMS4U_DB_LEDGER_OUTBOX_V1_4
+
+def _ledger_contains_event_id(
+    ledger_path: str,
+    event_id: str,
+) -> bool:
+    """
+    Idempotency check for authoritative ledger delivery.
+
+    A retry after a crash between file append and outbox status update
+    must not append the same event twice.
+    """
+    if not os.path.exists(ledger_path):
+        return False
+
+    with open(ledger_path, "r", encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+
+            if not line:
+                continue
+
+            try:
+                entry = json.loads(line)
+            except Exception:
+                continue
+
+            if str(entry.get("event_id")) == str(event_id):
+                return True
+
+    return False
+
+
+def claim_authoritative_outbox_row(db: Session, outbox_id: str, worker_id: str, lease_seconds: int = 30):
+    now = datetime.utcnow()
+    expires = now + timedelta(seconds=lease_seconds)
+    token = str(uuid.uuid4())
+    result = db.execute(
+        update(GovernanceLedgerOutbox)
+        .where(
+            GovernanceLedgerOutbox.id == outbox_id,
+            (
+                GovernanceLedgerOutbox.status.in_(["PENDING", "FAILED_RETRYABLE"])
+            ) | (
+                (GovernanceLedgerOutbox.status == "CLAIMED")
+                & (GovernanceLedgerOutbox.claim_expires_at < now)
+            )
+        )
+        .values(status="CLAIMED", claimed_by=worker_id, claimed_at=now,
+                claim_expires_at=expires, claim_token=token)
+    )
+    if result.rowcount != 1:
+        db.rollback()
+        return None
+    db.commit()
+    return db.execute(
+        select(GovernanceLedgerOutbox).where(
+            GovernanceLedgerOutbox.id == outbox_id,
+            GovernanceLedgerOutbox.status == "CLAIMED",
+            GovernanceLedgerOutbox.claim_token == token,
+        )
+    ).scalar_one_or_none()
+
+
+def _current_outbox_claim(db: Session, outbox_id: str, claim_token: str):
+    now = datetime.utcnow()
+    return db.execute(
+        select(GovernanceLedgerOutbox).where(
+            GovernanceLedgerOutbox.id == outbox_id,
+            GovernanceLedgerOutbox.status == "CLAIMED",
+            GovernanceLedgerOutbox.claim_token == claim_token,
+            GovernanceLedgerOutbox.claim_expires_at >= now,
+        )
+    ).scalar_one_or_none()
+
+
+def finalize_authoritative_outbox_delivery(db: Session, outbox_id: str, claim_token: str) -> bool:
+    now = datetime.utcnow()
+    result = db.execute(
+        update(GovernanceLedgerOutbox)
+        .where(
+            GovernanceLedgerOutbox.id == outbox_id,
+            GovernanceLedgerOutbox.status == "CLAIMED",
+            GovernanceLedgerOutbox.claim_token == claim_token,
+            GovernanceLedgerOutbox.claim_expires_at >= now,
+        )
+        .values(status="DELIVERED", delivered_at=now, last_error=None,
+                claimed_by=None, claimed_at=None, claim_expires_at=None, claim_token=None)
+    )
+    if result.rowcount != 1:
+        db.rollback()
+        return False
+    db.commit()
+    return True
+
+
+def _fail_authoritative_outbox_claim(db: Session, outbox_id: str, claim_token: str, error: str) -> bool:
+    result = db.execute(
+        update(GovernanceLedgerOutbox)
+        .where(
+            GovernanceLedgerOutbox.id == outbox_id,
+            GovernanceLedgerOutbox.status == "CLAIMED",
+            GovernanceLedgerOutbox.claim_token == claim_token,
+        )
+        .values(status="FAILED_RETRYABLE", last_error=error,
+                claimed_by=None, claimed_at=None, claim_expires_at=None, claim_token=None)
+    )
+    if result.rowcount != 1:
+        db.rollback()
+        return False
+    db.commit()
+    return True
+
+
+def _dispatch_authoritative_outbox_row(db: Session, outbox: GovernanceLedgerOutbox, *,
+    worker_id: Optional[str] = None, claim_token: Optional[str] = None,
+    lease_seconds: Optional[int] = None):
+    if outbox.status == "DELIVERED":
+        return outbox
+    worker_id = worker_id or f"worker-{os.getpid()}"
+    lease_seconds = lease_seconds or int(os.environ.get("OUTBOX_CLAIM_LEASE_SECONDS", "30"))
+    claimed = _current_outbox_claim(db,outbox.id,claim_token) if claim_token else claim_authoritative_outbox_row(db,outbox.id,worker_id,lease_seconds)
+    if claimed is None:
+        return None
+    claim_token = claimed.claim_token
+    _inject_transaction_fault("AFTER_OUTBOX_CLAIM_BEFORE_LEDGER_APPEND")
+    payload = json.loads(claimed.receipt_payload_json)
+    try:
+        if _current_outbox_claim(db,claimed.id,claim_token) is None:
+            return None
+        if not _ledger_contains_event_id(AUTHORITATIVE_LEDGER_PATH,claimed.event_id):
+            _append_authoritative_receipt(**payload)
+        _inject_transaction_fault("AFTER_LEDGER_APPEND_BEFORE_OUTBOX_DELIVERED")
+        if not finalize_authoritative_outbox_delivery(db,claimed.id,claim_token):
+            return None
+        return db.execute(select(GovernanceLedgerOutbox).where(GovernanceLedgerOutbox.id==claimed.id)).scalar_one_or_none()
+    except TransactionalAtomicityFault:
+        db.rollback()
+        raise
+    except Exception as exc:
+        db.rollback()
+        _fail_authoritative_outbox_claim(db,claimed.id,claim_token,str(exc))
+        raise
+
+
+def dispatch_pending_authoritative_outbox(db: Session, limit: int = 100, *,
+    worker_id: Optional[str] = None, lease_seconds: Optional[int] = None) -> dict:
+    worker_id = worker_id or f"worker-{os.getpid()}"
+    now = datetime.utcnow()
+    ids = db.execute(
+        select(GovernanceLedgerOutbox.id)
+        .where(
+            GovernanceLedgerOutbox.status.in_(["PENDING","FAILED_RETRYABLE"])
+            | ((GovernanceLedgerOutbox.status=="CLAIMED") & (GovernanceLedgerOutbox.claim_expires_at < now))
+        )
+        .order_by(GovernanceLedgerOutbox.created_at.asc()).limit(limit)
+    ).scalars().all()
+    delivered=failed=not_claimed=0
+    for outbox_id in ids:
+        row=db.execute(select(GovernanceLedgerOutbox).where(GovernanceLedgerOutbox.id==outbox_id)).scalar_one_or_none()
+        if row is None: continue
+        try:
+            result=_dispatch_authoritative_outbox_row(db,row,worker_id=worker_id,lease_seconds=lease_seconds)
+            if result is None: not_claimed += 1
+            elif result.status=="DELIVERED": delivered += 1
+        except Exception:
+            failed += 1
+    return {"selected":len(ids),"delivered":delivered,"failed":failed,"not_claimed":not_claimed,"worker_id":worker_id}
+
 
 
 def _append_authoritative_receipt(
@@ -289,7 +562,12 @@ def _append_authoritative_receipt(
         "signature": signature,
     }
 
-    with open("authoritative_ledger.jsonl", "a") as f:
+    ledger_path = AUTHORITATIVE_LEDGER_PATH
+    ledger_parent = os.path.dirname(ledger_path)
+    if ledger_parent:
+        os.makedirs(ledger_parent, exist_ok=True)
+
+    with open(ledger_path, "a") as f:
         f.write(json.dumps(entry) + "\n")
 
     return entry
@@ -298,8 +576,200 @@ def _append_authoritative_receipt(
 def process_execution_request(req: ExecutionRequestSchema, request: Request, db: Session = Depends(get_db)):
     correlation_id = getattr(request.state, "correlation_id", "TRACE-INTERNAL")
 
-    authority_level = "Level_2" if req.authority_token.startswith("super") else "Level_1"
+    # Resolve the target transition before authority standing.
+    try:
+        authority_target = HuntState(req.requested_transition)
+    except ValueError:
+        authority_target = None
 
+    try:
+        authority_issued_at = _parse_authority_timestamp(req.authority_issued_at)
+        authority_expires_at = _parse_authority_timestamp(req.authority_expires_at)
+    except ValueError:
+        _authority_deny(
+            correlation_id=correlation_id,
+            req=req,
+            authority_level="UNVERIFIED",
+            authority_scope=req.consequence_domain or "UNSPECIFIED",
+            status_code=400,
+            reason="Invalid authority timestamp format.",
+            reason_code="AUTHORITY_TIMESTAMP_INVALID",
+        )
+
+    if authority_expires_at <= authority_issued_at:
+        _authority_deny(
+            correlation_id=correlation_id,
+            req=req,
+            authority_level="UNVERIFIED",
+            authority_scope=req.consequence_domain or "UNSPECIFIED",
+            status_code=400,
+            reason="Authority expiry must be later than issuance.",
+            reason_code="AUTHORITY_TIMESTAMP_INVALID",
+        )
+
+    now_utc = datetime.now(timezone.utc).replace(microsecond=0)
+    if authority_issued_at - now_utc > AUTHORITY_CLOCK_SKEW:
+        _authority_deny(
+            correlation_id=correlation_id,
+            req=req,
+            authority_level="UNVERIFIED",
+            authority_scope=req.consequence_domain or "UNSPECIFIED",
+            status_code=403,
+            reason="Authority is not yet valid.",
+            reason_code="AUTHORITY_NOT_YET_VALID",
+        )
+
+    if now_utc >= authority_expires_at:
+        _authority_deny(
+            correlation_id=correlation_id,
+            req=req,
+            authority_level="UNVERIFIED",
+            authority_scope=req.consequence_domain or "UNSPECIFIED",
+            status_code=403,
+            reason="Authority has expired.",
+            reason_code="AUTHORITY_EXPIRED",
+        )
+
+    canonical_issued_at = authority_issued_at.isoformat().replace("+00:00", "Z")
+    canonical_expires_at = authority_expires_at.isoformat().replace("+00:00", "Z")
+
+    # Canonical signed authority statement.
+    #
+    # The caller signs exactly this deterministic payload. A textual token
+    # cannot establish authority and is retained only for compatibility.
+    authority_message = json.dumps(
+        {
+            "entity_id": req.entity_id,
+            "requested_transition": (
+                authority_target.value
+                if authority_target is not None
+                else str(req.requested_transition)
+            ),
+            "actor": req.actor,
+            "reason": req.reason,
+            "consequence_domain": req.consequence_domain,
+            "business_event_id": req.business_event_id,
+            "workflow_id": req.workflow_id,
+            "domain_object_id": req.domain_object_id,
+            "request_id": req.request_id,
+            "authority_nonce": req.authority_nonce,
+            "authority_issued_at": canonical_issued_at,
+            "authority_expires_at": canonical_expires_at,
+        },
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+
+    signer = registry.get_signer(req.authority_public_key_id)
+
+    if not signer or not signer.active:
+        _authority_deny(
+            correlation_id=correlation_id,
+            req=req,
+            authority_level="UNVERIFIED",
+            authority_scope=req.consequence_domain or "UNSPECIFIED",
+            status_code=403,
+            reason="Unknown or inactive authority signer.",
+            reason_code="AUTHORITY_SIGNER_UNKNOWN",
+        )
+
+    authority_signature_valid = verifier.verify_authority_signature(
+        req.authority_public_key_id,
+        authority_message,
+        req.authority_signature,
+    )
+
+    if not authority_signature_valid:
+        _authority_deny(
+            correlation_id=correlation_id,
+            req=req,
+            authority_level="UNVERIFIED",
+            authority_scope=req.consequence_domain or "UNSPECIFIED",
+            status_code=403,
+            reason="Authority signature failed verification.",
+            reason_code="AUTHORITY_SIGNATURE_INVALID",
+        )
+
+    authority_scope_valid = (
+        authority_target is not None
+        and registry.is_authorized(
+            req.authority_public_key_id,
+            req.consequence_domain or "*",
+            authority_target.value,
+        )
+    )
+
+    if not authority_scope_valid:
+        _authority_deny(
+            correlation_id=correlation_id,
+            req=req,
+            authority_level="UNVERIFIED",
+            authority_scope=req.consequence_domain or "UNSPECIFIED",
+            status_code=403,
+            reason="Signer scope does not authorize the requested transition.",
+            reason_code="AUTHORITY_SCOPE_DENIED",
+        )
+
+    matching_levels = [
+        scope.level
+        for scope in signer.scopes
+        if (
+            scope.domain in {"*", req.consequence_domain or "*"}
+            and (
+                "*" in scope.allowed_transitions
+                or authority_target.value in scope.allowed_transitions
+            )
+        )
+    ]
+
+    # Normalize the existing bootstrap SUPER_ADMIN authority into
+    # the execution policy's Level_2 model.
+    authority_level = (
+        "Level_2"
+        if "SUPER_ADMIN" in matching_levels or "Level_2" in matching_levels
+        else "Level_1"
+    )
+
+    nonce_record = AuthorityNonce(
+        nonce=req.authority_nonce,
+        request_id=req.request_id,
+        authority_public_key_id=req.authority_public_key_id,
+        entity_id=req.entity_id,
+        requested_transition=authority_target.value,
+        issued_at=authority_issued_at,
+        expires_at=authority_expires_at,
+        consumed_at=now_utc,
+    )
+
+    try:
+        _inject_transaction_fault("BEFORE_NONCE_PERSIST")
+
+        db.add(nonce_record)
+        db.flush()
+
+        _inject_transaction_fault("AFTER_NONCE_FLUSH")
+
+    except IntegrityError as exc:
+        db.rollback()
+        status_code, reason_code = _classify_nonce_integrity_error(exc)
+        _authority_deny(
+            correlation_id=correlation_id,
+            req=req,
+            authority_level=authority_level,
+            authority_scope=req.consequence_domain or "UNSPECIFIED",
+            status_code=status_code,
+            reason="Authority freshness token has already been consumed.",
+            reason_code=reason_code,
+        )
+
+    except TransactionalAtomicityFault as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=500,
+            detail=str(exc),
+        )
+
+    # Authority proof is mandatory before any consequential transition.
     # 1. Fetch current state from Projection
     projection = db.execute(
         select(ProjectionEntity).where(ProjectionEntity.entity_id == req.entity_id)
@@ -400,35 +870,124 @@ def process_execution_request(req: ExecutionRequestSchema, request: Request, db:
         "transition_id": f"TRX-{uuid.uuid4().hex[:6].upper()}"
     }
 
-    event_record = ledger.append_event(**event_payload)
+    try:
+        # --------------------------------------------------------
+        # DATABASE TRANSACTION OWNED BY EXECUTION ENDPOINT
+        # --------------------------------------------------------
 
-    # APPEND TO JSONL FOR IMMUTABLE EVENT LINEAGE
-    _append_authoritative_receipt(
-        event_id=str(event_record.event_id),
-        evidence_id=event_record.evidence_id,
-        transition_id=event_record.transition_id,
-        correlation_id=correlation_id,
-        entity_id=req.entity_id,
-        from_state=current_state,
-        to_state=req.requested_transition,
-        actor_id=req.actor,
-        authority_level=authority_level,
-        authority_scope="GENERAL_AUTHORIZATION",
-        verdict="EXECUTE",
-        mutation_state="COMMITTED",
-        reason="Transition committed under constitutional execution boundary.",
-        reason_code=req.decision_reason_code or "ADMISSIBLE",
-        business_event_id=req.business_event_id,
-        workflow_id=req.workflow_id,
-        domain_object_id=req.domain_object_id,
-        amount=req.amount,
-        currency=req.currency,
-        counterparty_id=req.counterparty_id,
-        consequence_domain=req.consequence_domain,
+        event_record = ledger.append_event(
+            **event_payload,
+            commit=False,
+        )
+
+        _inject_transaction_fault("AFTER_EVENT_FLUSH")
+
+        projection_rebuilder = ProjectionRebuilder(
+            db,
+            ReplayEngine(),
+        )
+
+        updated_proj = projection_rebuilder.apply_committed_event(
+            event_record,
+            commit=False,
+        )
+
+        _inject_transaction_fault("AFTER_PROJECTION_FLUSH")
+
+        # --------------------------------------------------------
+        # TRANSACTIONAL OUTBOX INTENT
+        # --------------------------------------------------------
+
+        _inject_transaction_fault("BEFORE_OUTBOX_INSERT")
+
+        outbox_payload = {
+            "event_id": str(event_record.event_id),
+            "evidence_id": event_record.evidence_id,
+            "transition_id": event_record.transition_id,
+            "correlation_id": correlation_id,
+            "entity_id": req.entity_id,
+            "from_state": current_state,
+            "to_state": req.requested_transition,
+            "actor_id": req.actor,
+            "authority_level": authority_level,
+            "authority_scope": "GENERAL_AUTHORIZATION",
+            "verdict": "EXECUTE",
+            "mutation_state": "COMMITTED",
+            "reason": (
+                "Transition committed under constitutional "
+                "execution boundary."
+            ),
+            "reason_code": (
+                req.decision_reason_code or "ADMISSIBLE"
+            ),
+            "business_event_id": req.business_event_id,
+            "workflow_id": req.workflow_id,
+            "domain_object_id": req.domain_object_id,
+            "amount": req.amount,
+            "currency": req.currency,
+            "counterparty_id": req.counterparty_id,
+            "consequence_domain": req.consequence_domain,
+        }
+
+        outbox_payload_json = json.dumps(
+            outbox_payload,
+            sort_keys=True,
+            separators=(",", ":"),
+        )
+
+        outbox_receipt_hash = hashlib.sha256(
+            outbox_payload_json.encode("utf-8")
+        ).hexdigest()
+
+        outbox_record = GovernanceLedgerOutbox(
+            id=f"OUTBOX-{uuid.uuid4().hex.upper()}",
+            event_id=str(event_record.event_id),
+            correlation_id=correlation_id,
+            entity_id=req.entity_id,
+            transition_id=event_record.transition_id,
+            receipt_payload_json=outbox_payload_json,
+            receipt_hash=outbox_receipt_hash,
+            status="PENDING",
+            attempt_count=0,
+        )
+
+        db.add(outbox_record)
+        db.flush()
+
+        _inject_transaction_fault(
+            "AFTER_OUTBOX_FLUSH_BEFORE_DB_COMMIT"
+        )
+
+        # nonce + event + projection + outbox intent
+        # become durable together.
+        db.commit()
+
+    except TransactionalAtomicityFault as exc:
+        db.rollback()
+
+        raise HTTPException(
+            status_code=500,
+            detail=str(exc),
+        )
+
+    except Exception:
+        db.rollback()
+        raise
+
+    # ------------------------------------------------------------
+    # DATABASE COMMIT HAS SUCCEEDED
+    # ------------------------------------------------------------
+
+    _inject_transaction_fault(
+        "AFTER_DB_COMMIT_BEFORE_DISPATCH"
     )
 
-    projection_rebuilder = ProjectionRebuilder(db, ReplayEngine())
-    updated_proj = projection_rebuilder.apply_committed_event(event_record)
+    # External authoritative ledger delivery is now mediated by
+    # the durable outbox row committed above.
+    _dispatch_authoritative_outbox_row(
+        db,
+        outbox_record,
+    )
 
 
     return ExecutionReceipt(
@@ -639,7 +1198,7 @@ def verify_full_ledger():
     Returns CONSTITUTIONALLY_VALID or TAMPERED.
     """
     import json, os
-    ledger_path = "authoritative_ledger.jsonl"
+    ledger_path = AUTHORITATIVE_LEDGER_PATH
 
     if not os.path.exists(ledger_path):
         return LedgerVerificationResult(
