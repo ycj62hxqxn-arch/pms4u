@@ -6,6 +6,7 @@ import { z } from "zod";
 import { getSessionCookieName, verifySessionToken } from "@/lib/auth";
 import { readPosts, writePosts } from "@/lib/feed";
 import { evaluateConstitutionalRequest } from "@/lib/ckernel";
+import { signConstitutionalRequest } from "@/lib/ckernel/authority";
 import { buildPostReasoning } from "@/lib/kge";
 import { persistReasoningTrace } from "@/lib/kge/trace";
 
@@ -91,7 +92,10 @@ export async function POST(request: Request) {
   });
 
   // Constitutional evaluation
-  const receipt = await evaluateConstitutionalRequest({
+  // The authenticated PulseNet server attests the request
+  // before CKERNEL evaluates authority and admissibility.
+  const constitutionalRequest =
+    signConstitutionalRequest({
     intent: "publish social contribution",
     authority: {
       actor: session.userId,
@@ -122,7 +126,12 @@ export async function POST(request: Request) {
             ? node.metadata.digest
             : undefined,
       })),
-  });
+    });
+
+  const receipt =
+    await evaluateConstitutionalRequest(
+      constitutionalRequest,
+    );
 
   if (receipt.decision !== "ALLOW") {
     return NextResponse.json(

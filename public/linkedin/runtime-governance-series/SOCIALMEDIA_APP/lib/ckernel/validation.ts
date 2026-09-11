@@ -1,5 +1,6 @@
 import type {
   ConstitutionalEvaluationRequest,
+  ConstitutionalEvidence,
 } from "./types";
 
 export type ValidationResult =
@@ -12,12 +13,54 @@ export type ValidationResult =
       error: string;
     };
 
+function isNonEmptyString(
+  value: unknown,
+): value is string {
+  return (
+    typeof value === "string" &&
+    value.trim().length > 0
+  );
+}
+
+function isEvidence(
+  value: unknown,
+): value is ConstitutionalEvidence {
+  if (
+    typeof value !== "object" ||
+    value === null ||
+    Array.isArray(value)
+  ) {
+    return false;
+  }
+
+  const candidate = value as Record<
+    string,
+    unknown
+  >;
+
+  return (
+    (
+      candidate.id === undefined ||
+      typeof candidate.id === "string"
+    ) &&
+    (
+      candidate.digest === undefined ||
+      typeof candidate.digest === "string"
+    ) &&
+    (
+      candidate.type === undefined ||
+      typeof candidate.type === "string"
+    )
+  );
+}
+
 export function validateEvaluationRequest(
   value: unknown,
 ): ValidationResult {
   if (
     typeof value !== "object" ||
-    value === null
+    value === null ||
+    Array.isArray(value)
   ) {
     return {
       valid: false,
@@ -28,10 +71,7 @@ export function validateEvaluationRequest(
   const candidate =
     value as Partial<ConstitutionalEvaluationRequest>;
 
-  if (
-    typeof candidate.intent !== "string" ||
-    candidate.intent.trim().length === 0
-  ) {
+  if (!isNonEmptyString(candidate.intent)) {
     return {
       valid: false,
       error: "intent is required.",
@@ -40,7 +80,8 @@ export function validateEvaluationRequest(
 
   if (
     typeof candidate.authority !== "object" ||
-    candidate.authority === null
+    candidate.authority === null ||
+    Array.isArray(candidate.authority)
   ) {
     return {
       valid: false,
@@ -49,8 +90,9 @@ export function validateEvaluationRequest(
   }
 
   if (
-    typeof candidate.authority.actor !== "string" ||
-    candidate.authority.actor.trim().length === 0
+    !isNonEmptyString(
+      candidate.authority.actor,
+    )
   ) {
     return {
       valid: false,
@@ -59,21 +101,94 @@ export function validateEvaluationRequest(
   }
 
   if (
-    !Array.isArray(candidate.authority.roles) ||
+    !Array.isArray(
+      candidate.authority.roles,
+    ) ||
     !candidate.authority.roles.every(
-      (role) => typeof role === "string",
+      (role) =>
+        typeof role === "string" &&
+        role.trim().length > 0,
     )
   ) {
     return {
       valid: false,
-      error: "authority.roles must be an array of strings.",
+      error:
+        "authority.roles must be an array of non-empty strings.",
+    };
+  }
+
+  if (
+    typeof candidate.authorityProof !==
+      "object" ||
+    candidate.authorityProof === null ||
+    Array.isArray(
+      candidate.authorityProof,
+    )
+  ) {
+    return {
+      valid: false,
+      error: "authorityProof is required.",
+    };
+  }
+
+  const proof = candidate.authorityProof;
+
+  if (!isNonEmptyString(proof.keyId)) {
+    return {
+      valid: false,
+      error: "authorityProof.keyId is required.",
+    };
+  }
+
+  if (!isNonEmptyString(proof.requestId)) {
+    return {
+      valid: false,
+      error:
+        "authorityProof.requestId is required.",
+    };
+  }
+
+  if (!isNonEmptyString(proof.nonce)) {
+    return {
+      valid: false,
+      error: "authorityProof.nonce is required.",
+    };
+  }
+
+  if (!isNonEmptyString(proof.issuedAt)) {
+    return {
+      valid: false,
+      error:
+        "authorityProof.issuedAt is required.",
+    };
+  }
+
+  if (!isNonEmptyString(proof.expiresAt)) {
+    return {
+      valid: false,
+      error:
+        "authorityProof.expiresAt is required.",
+    };
+  }
+
+  if (
+    !isNonEmptyString(proof.signature) ||
+    !/^[0-9a-fA-F]{128}$/.test(
+      proof.signature,
+    )
+  ) {
+    return {
+      valid: false,
+      error:
+        "authorityProof.signature must be a 64-byte Ed25519 signature encoded as hex.",
     };
   }
 
   if (
     candidate.context !== undefined &&
     (
-      typeof candidate.context !== "object" ||
+      typeof candidate.context !==
+        "object" ||
       candidate.context === null ||
       Array.isArray(candidate.context)
     )
@@ -86,21 +201,42 @@ export function validateEvaluationRequest(
 
   if (
     candidate.evidence !== undefined &&
-    !Array.isArray(candidate.evidence)
+    (
+      !Array.isArray(
+        candidate.evidence,
+      ) ||
+      !candidate.evidence.every(
+        isEvidence,
+      )
+    )
   ) {
     return {
       valid: false,
-      error: "evidence must be an array.",
+      error:
+        "evidence must be an array of constitutional evidence objects.",
     };
   }
 
+  /*
+   * Signed fields are deliberately preserved
+   * byte-semantically. Do not trim, normalize,
+   * reorder, or rewrite them here.
+   */
   return {
     valid: true,
     value: {
-      intent: candidate.intent.trim(),
+      intent: candidate.intent,
       authority: {
-        actor: candidate.authority.actor.trim(),
+        actor: candidate.authority.actor,
         roles: candidate.authority.roles,
+      },
+      authorityProof: {
+        keyId: proof.keyId,
+        requestId: proof.requestId,
+        nonce: proof.nonce,
+        issuedAt: proof.issuedAt,
+        expiresAt: proof.expiresAt,
+        signature: proof.signature,
       },
       context: candidate.context ?? {},
       evidence: candidate.evidence ?? [],

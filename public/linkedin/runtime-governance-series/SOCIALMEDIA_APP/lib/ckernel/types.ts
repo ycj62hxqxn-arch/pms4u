@@ -8,18 +8,32 @@ export type ConstitutionalAuthority = {
   roles: string[];
 };
 
+export type ConstitutionalAuthorityProof = {
+  keyId: string;
+  requestId: string;
+  nonce: string;
+  issuedAt: string;
+  expiresAt: string;
+  signature: string;
+};
+
 export type ConstitutionalEvidence = {
   id?: string;
   digest?: string;
   type?: string;
 };
 
-export type ConstitutionalEvaluationRequest = {
+export type UnsignedConstitutionalEvaluationRequest = {
   intent: string;
   authority: ConstitutionalAuthority;
   context?: Record<string, unknown>;
   evidence?: ConstitutionalEvidence[];
 };
+
+export type ConstitutionalEvaluationRequest =
+  UnsignedConstitutionalEvaluationRequest & {
+    authorityProof: ConstitutionalAuthorityProof;
+  };
 
 export type ConstitutionalReceipt = {
   receiptId: string;
