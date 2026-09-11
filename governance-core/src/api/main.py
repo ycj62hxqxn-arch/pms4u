@@ -20,6 +20,14 @@ from src.api.crypto_verification import verifier
 from src.crypto.signer_registry import registry
 from src.runtime.replay_engine import ReplayEngine
 from src.runtime.projection_rebuilder import ProjectionRebuilder
+from src.api.constitutional_runtime import (
+    ConstitutionalEvaluationRequest,
+    ConstitutionalReceipt,
+    ConstitutionalVerificationResult,
+    evaluate as evaluate_constitutional_request,
+    get_receipt as get_constitutional_receipt,
+    verify_receipt as verify_constitutional_receipt,
+)
 from pydantic import BaseModel
 import time
 
@@ -120,6 +128,67 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+class ConstitutionalVerificationRequest(BaseModel):
+    receipt: ConstitutionalReceipt
+
+
+class CKERNELHealth(BaseModel):
+    service: str
+    status: str
+
+
+@app.get(
+    "/v1/system/health",
+    response_model=CKERNELHealth,
+)
+def get_ckernel_health():
+    return CKERNELHealth(
+        service="PMS4U Constitutional Runtime",
+        status="ok",
+    )
+
+
+@app.post(
+    "/v1/runtime/evaluate",
+    response_model=ConstitutionalReceipt,
+)
+def evaluate_ckernel_request(
+    req: ConstitutionalEvaluationRequest,
+    db: Session = Depends(get_db),
+):
+    return evaluate_constitutional_request(
+        req,
+        db,
+    )
+
+
+@app.post(
+    "/v1/runtime/verify",
+    response_model=ConstitutionalVerificationResult,
+)
+def verify_ckernel_receipt(
+    req: ConstitutionalVerificationRequest,
+):
+    return verify_constitutional_receipt(
+        req.receipt
+    )
+
+
+@app.get(
+    "/v1/runtime/receipt/{receipt_id}",
+    response_model=ConstitutionalReceipt,
+)
+def retrieve_ckernel_receipt(
+    receipt_id: str,
+    db: Session = Depends(get_db),
+):
+    return get_constitutional_receipt(
+        receipt_id,
+        db,
+    )
+
 
 @app.get("/entities/{entity_id}/lineage", response_model=ExecutionTraceViewerProps)
 def get_entity_lineage(entity_id: str, db: Session = Depends(get_db)):

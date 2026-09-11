@@ -41,6 +41,31 @@ class SignerRegistry:
 
         return False
 
+    def is_explicitly_authorized(
+        self,
+        public_key_id: str,
+        domain: str,
+        transition: str,
+    ) -> bool:
+        """
+        Require an exact domain/action authority grant.
+
+        Wildcard scopes are deliberately rejected at this boundary.
+        """
+        identity = self.get_signer(public_key_id)
+
+        if identity is None or not identity.active:
+            return False
+
+        for scope in identity.scopes:
+            if (
+                scope.domain == domain
+                and transition in scope.allowed_transitions
+            ):
+                return True
+
+        return False
+
 
 registry = SignerRegistry()
 
@@ -103,4 +128,57 @@ def _load_bootstrap_authority() -> None:
     )
 
 
+
+def _load_social_authority() -> None:
+    public_key_hex = os.environ.get(
+        "PMS4U_SOCIAL_AUTHORITY_PUBLIC_KEY_HEX"
+    )
+    public_key_id = os.environ.get(
+        "PMS4U_SOCIAL_AUTHORITY_KEY_ID"
+    )
+    institution = os.environ.get(
+        "PMS4U_SOCIAL_AUTHORITY_INSTITUTION",
+        "PULSENET_SERVICE_AUTHORITY",
+    )
+
+    if not public_key_hex and not public_key_id:
+        return
+
+    if not public_key_hex or not public_key_id:
+        raise RuntimeError(
+            "Incomplete social authority configuration: "
+            "PMS4U_SOCIAL_AUTHORITY_PUBLIC_KEY_HEX and "
+            "PMS4U_SOCIAL_AUTHORITY_KEY_ID must be provided together."
+        )
+
+    try:
+        raw = bytes.fromhex(public_key_hex)
+    except ValueError as exc:
+        raise RuntimeError(
+            "PMS4U_SOCIAL_AUTHORITY_PUBLIC_KEY_HEX must be valid hex."
+        ) from exc
+
+    if len(raw) != 32:
+        raise RuntimeError(
+            "PMS4U_SOCIAL_AUTHORITY_PUBLIC_KEY_HEX must encode "
+            "a 32-byte Ed25519 public key."
+        )
+
+    registry.register_signer(
+        SignerIdentity(
+            public_key_id=public_key_id,
+            public_key_hex=public_key_hex.lower(),
+            institution=institution,
+            active=True,
+            scopes=[
+                AuthorityScope(
+                    domain="SOCIAL",
+                    allowed_transitions=["PUBLISH_PUBLIC"],
+                    level="SERVICE_AUTHORITY",
+                )
+            ],
+        )
+    )
+
 _load_bootstrap_authority()
+_load_social_authority()

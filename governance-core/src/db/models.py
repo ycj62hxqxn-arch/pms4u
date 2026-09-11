@@ -110,6 +110,138 @@ class AuthorityNonce(Base):
     )
 
 
+class ConstitutionalAuthorityNonce(Base):
+    """
+    Replay boundary for domain-neutral constitutional evaluations.
+    Separate from execution-transition authority state.
+    """
+    __tablename__ = "governance_constitutional_authority_nonces"
+
+    nonce = Column(String(128), primary_key=True)
+
+    request_id = Column(
+        String(100),
+        nullable=False,
+        unique=True,
+        index=True,
+    )
+
+    authority_public_key_id = Column(
+        String(100),
+        nullable=False,
+        index=True,
+    )
+
+    actor_id = Column(
+        String(100),
+        nullable=False,
+        index=True,
+    )
+
+    intent = Column(
+        String(200),
+        nullable=False,
+    )
+
+    authority_domain = Column(
+        String(50),
+        nullable=False,
+    )
+
+    authority_action = Column(
+        String(50),
+        nullable=False,
+    )
+
+    issued_at = Column(
+        DateTime,
+        nullable=False,
+    )
+
+    expires_at = Column(
+        DateTime,
+        nullable=False,
+    )
+
+    consumed_at = Column(
+        DateTime,
+        nullable=False,
+        default=datetime.utcnow,
+    )
+
+
+class ConstitutionalReceiptRecord(Base):
+    """
+    Durable constitutional decision receipt.
+    This is not an execution event or projection.
+    """
+    __tablename__ = "governance_constitutional_receipts"
+
+    receipt_id = Column(
+        String(100),
+        primary_key=True,
+    )
+
+    request_id = Column(
+        String(100),
+        nullable=False,
+        unique=True,
+        index=True,
+    )
+
+    actor_id = Column(
+        String(100),
+        nullable=False,
+        index=True,
+    )
+
+    intent = Column(
+        String(200),
+        nullable=False,
+        index=True,
+    )
+
+    decision = Column(
+        String(32),
+        nullable=False,
+        index=True,
+    )
+
+    receipt_hash = Column(
+        String(64),
+        nullable=False,
+        unique=True,
+        index=True,
+    )
+
+    previous_receipt_hash = Column(
+        String(64),
+        nullable=True,
+    )
+
+    signature = Column(
+        String(256),
+        nullable=False,
+    )
+
+    runtime_public_key = Column(
+        String(128),
+        nullable=False,
+    )
+
+    receipt_json = Column(
+        Text,
+        nullable=False,
+    )
+
+    created_at = Column(
+        DateTime,
+        nullable=False,
+        default=datetime.utcnow,
+        index=True,
+    )
+
+
 class GovernanceLedgerOutbox(Base):
     """
     Transactional handoff between committed governance execution state

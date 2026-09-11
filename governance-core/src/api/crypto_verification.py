@@ -1,9 +1,16 @@
+import nacl.encoding
 from src.crypto.detached_signatures import core_crypto
 
 class VerifierAdapter:
     def __init__(self):
         self._core = core_crypto
         self.public_key_id = self._core.runtime_pk_id
+
+    @property
+    def runtime_public_key_hex(self) -> str:
+        return self._core.runtime_verify_key.encode(
+            encoder=nacl.encoding.HexEncoder
+        ).decode()
 
     def sign_payload(self, message: str) -> str:
         return self._core.sign_payload(message)
