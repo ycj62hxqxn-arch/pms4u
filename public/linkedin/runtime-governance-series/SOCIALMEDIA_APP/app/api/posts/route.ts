@@ -27,6 +27,67 @@ const createPostSchema = z
     },
   );
 
+export async function evaluatePostConstitutionalBoundary(
+  constitutionalRequest: ReturnType<
+    typeof signConstitutionalRequest
+  >,
+  evaluate: typeof evaluateConstitutionalRequest =
+    evaluateConstitutionalRequest,
+) {
+  try {
+    const receipt =
+      await evaluate(
+        constitutionalRequest,
+      );
+
+    if (receipt.decision !== "ALLOW") {
+      return {
+        ok: false as const,
+        response: NextResponse.json(
+          {
+            message:
+              "Post rejected by constitutional runtime.",
+            receipt,
+          },
+          { status: 403 },
+        ),
+      };
+    }
+
+    return {
+      ok: true as const,
+      receipt,
+    };
+  } catch (error) {
+    const failure =
+      error instanceof Error
+        ? {
+            name: error.name,
+            message: error.message,
+          }
+        : {
+            name: "UnknownError",
+            message: "Unknown CKERNEL failure",
+          };
+
+    console.error(
+      "Constitutional runtime unavailable:",
+      failure,
+    );
+
+    return {
+      ok: false as const,
+      response: NextResponse.json(
+        {
+          message:
+            "Constitutional runtime unavailable. Post was not created.",
+        },
+        { status: 503 },
+      ),
+    };
+  }
+}
+
 export async function GET() {
   const posts = await readPosts();
   return NextResponse.json({ posts });
@@ -96,53 +157,54 @@ export async function POST(request: Request) {
   // before CKERNEL evaluates authority and admissibility.
   const constitutionalRequest =
     signConstitutionalRequest({
-    intent: "publish social contribution",
-    authority: {
-      actor: session.userId,
-      roles: ["member"],
-    },
-    context: {
-      system: "PMS4U Social Governance",
-      resource: "post",
-      operation: "create",
-      risk: "low",
-      knowledgeGraph: {
-        traceId: kgeTrace.traceId,
-        claimId: kgeTrace.claimId,
-        decision: kgeTrace.decision,
-        score: kgeTrace.score,
-        concepts: kgeTrace.concepts,
-        nodeCount: kgeTrace.nodeCount,
-        relationCount: kgeTrace.relationCount,
+      intent: "publish social contribution",
+      authority: {
+        actor: session.userId,
+        roles: ["member"],
       },
-    },
-    evidence: kgeTrace.graph.nodes
-      .filter((node) => node.type === "EVIDENCE")
-      .map((node) => ({
-        id: node.objectId,
-        type: String(node.metadata.mediaType ?? "knowledge-evidence"),
-        digest:
-          typeof node.metadata.digest === "string"
-            ? node.metadata.digest
-            : undefined,
-      })),
+      context: {
+        system: "PMS4U Social Governance",
+        resource: "post",
+        operation: "create",
+        risk: "low",
+        knowledgeGraph: {
+          traceId: kgeTrace.traceId,
+          claimId: kgeTrace.claimId,
+          decision: kgeTrace.decision,
+          score: kgeTrace.score,
+          concepts: kgeTrace.concepts,
+          nodeCount: kgeTrace.nodeCount,
+          relationCount: kgeTrace.relationCount,
+        },
+      },
+      evidence: kgeTrace.graph.nodes
+        .filter(
+          (node) => node.type === "EVIDENCE",
+        )
+        .map((node) => ({
+          id: node.objectId,
+          type: String(
+            node.metadata.mediaType ??
+              "knowledge-evidence",
+          ),
+          digest:
+            typeof node.metadata.digest ===
+            "string"
+              ? node.metadata.digest
+              : undefined,
+        })),
     });
 
-  const receipt =
-    await evaluateConstitutionalRequest(
+  const boundary =
+    await evaluatePostConstitutionalBoundary(
       constitutionalRequest,
     );
 
-  if (receipt.decision !== "ALLOW") {
-    return NextResponse.json(
-      {
-        message: "Post rejected by constitutional runtime.",
-        receipt,
-        kgeTrace,
-      },
-      { status: 403 },
-    );
+  if (!boundary.ok) {
+    return boundary.response;
   }
+
+  const receipt = boundary.receipt;
 
   const persistedKgeTrace = await persistReasoningTrace({
     ...kgeTrace,
