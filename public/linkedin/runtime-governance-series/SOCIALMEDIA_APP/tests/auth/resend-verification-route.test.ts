@@ -149,7 +149,11 @@ test("resend does not expose verification link in production", async () => {
       verificationTokenExpiresAt: expiresAt.toISOString(),
     });
 
-  process.env.NODE_ENV = "production";
+  Reflect.set(
+    process.env,
+    "NODE_ENV",
+    "production",
+  );
 
   const request = new Request(
     "http://localhost:3000/api/auth/resend-verification",
@@ -176,9 +180,16 @@ test("resend does not expose verification link in production", async () => {
     store.rotateEmailVerificationToken = originalRotate;
 
     if (originalNodeEnv === undefined) {
-      delete process.env.NODE_ENV;
+      Reflect.deleteProperty(
+        process.env,
+        "NODE_ENV",
+      );
     } else {
-      process.env.NODE_ENV = originalNodeEnv;
+      Reflect.set(
+        process.env,
+        "NODE_ENV",
+        originalNodeEnv,
+      );
     }
   }
 });
