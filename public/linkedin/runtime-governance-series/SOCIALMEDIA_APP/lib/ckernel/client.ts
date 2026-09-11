@@ -5,7 +5,13 @@ import type {
   ConstitutionalVerificationResult,
 } from "./types";
 
-const DEFAULT_CKERNEL_URL = "http://127.0.0.1:8080";
+const DEFAULT_CKERNEL_URL =
+  "http://127.0.0.1:8080";
+
+type CKERNELEnvironment = {
+  CKERNEL_URL?: string;
+  NODE_ENV?: string;
+};
 
 export class CKERNELClientError extends Error {
   constructor(
@@ -18,29 +24,48 @@ export class CKERNELClientError extends Error {
   }
 }
 
-function getBaseUrl(): string {
-  return (
-    process.env.CKERNEL_URL ??
-    process.env.NEXT_PUBLIC_CKERNEL_URL ??
-    DEFAULT_CKERNEL_URL
-  ).replace(/\/+$/, "");
+export function resolveCKERNELBaseUrl(
+  environment: CKERNELEnvironment = process.env,
+): string {
+  const configuredUrl =
+    environment.CKERNEL_URL?.trim();
+
+  if (
+    environment.NODE_ENV === "production" &&
+    !configuredUrl
+  ) {
+    throw new CKERNELClientError(
+      "CKERNEL_URL is required in production.",
+    );
+  }
+
+  const baseUrl =
+    configuredUrl || DEFAULT_CKERNEL_URL;
+
+  return baseUrl.replace(/\/+$/, "");
 }
 
 async function request<T>(
   path: string,
   init?: RequestInit,
 ): Promise<T> {
-  const response = await fetch(`${getBaseUrl()}${path}`, {
-    ...init,
-    cache: "no-store",
-    headers: {
-      accept: "application/json",
-      ...(init?.body
-        ? { "content-type": "application/json" }
-        : {}),
-      ...init?.headers,
+  const response = await fetch(
+    `${resolveCKERNELBaseUrl()}${path}`,
+    {
+      ...init,
+      cache: "no-store",
+      headers: {
+        accept: "application/json",
+        ...(init?.body
+          ? {
+              "content-type":
+                "application/json",
+            }
+          : {}),
+        ...init?.headers,
+      },
     },
-  });
+  );
 
   const body = await response.text();
 
@@ -102,4 +127,3 @@ export function getConstitutionalReceipt(
     )}`,
   );
 }
-
