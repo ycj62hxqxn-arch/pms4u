@@ -42,12 +42,19 @@ export async function sendVerificationEmail(payload: VerificationPayload) {
   });
 
   try {
-    await transport.sendMail({
+    const info = await transport.sendMail({
       from: smtpFrom,
       to: payload.to,
       subject: "PulseNet: Confirm your email",
       text: `Hi ${payload.name},\n\nPlease confirm your email and activate your member account:\n${verifyUrl}\n\nBy continuing, you agree to the platform regulations accepted during signup.\n\nPulseNet Team`,
       html: `<p>Hi ${payload.name},</p><p>Please confirm your email and activate your member account:</p><p><a href="${verifyUrl}">${verifyUrl}</a></p><p>By continuing, you agree to the platform regulations accepted during signup.</p><p>PulseNet Team</p>`,
+    });
+
+    console.info("[MAIL] Verification email accepted by SMTP:", {
+      messageId: info.messageId,
+      acceptedCount: info.accepted?.length ?? 0,
+      rejectedCount: info.rejected?.length ?? 0,
+      response: info.response,
     });
 
     return { delivered: true, fallback: false, verifyUrl };
