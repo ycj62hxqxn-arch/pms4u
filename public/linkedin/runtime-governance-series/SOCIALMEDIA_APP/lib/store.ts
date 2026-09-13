@@ -194,6 +194,90 @@ async rotateEmailVerificationToken(
 
   return rowToUser(result.rows[0]);
 },
+
+  async rotateEmailVerificationTokenWithPrevious(
+    email: string,
+    tokenHash: string,
+    expiresAt: Date,
+  ): Promise<{
+    user: UserRecord;
+    previousTokenHash?: string;
+    previousTokenExpiresAt?: string;
+  } | null> {
+    const result = await getPool().query<
+      UserRow & {
+        previous_verification_token_hash: string | null;
+        previous_verification_token_expires_at: string | Date | null;
+      }
+    >(
+      `WITH previous AS (
+         SELECT
+           id,
+           verification_token_hash AS previous_verification_token_hash,
+           verification_token_expires_at AS previous_verification_token_expires_at
+         FROM users
+         WHERE LOWER(email) = LOWER($1)
+           AND COALESCE(email_verified, FALSE) = FALSE
+         FOR UPDATE
+       ),
+       updated AS (
+         UPDATE users AS u
+         SET verification_token = NULL,
+             verification_token_hash = $2,
+             verification_token_expires_at = $3
+         FROM previous
+         WHERE u.id = previous.id
+         RETURNING u.*
+       )
+       SELECT
+         updated.*,
+         previous.previous_verification_token_hash,
+         previous.previous_verification_token_expires_at
+       FROM updated
+       JOIN previous ON updated.id = previous.id`,
+      [email, tokenHash, expiresAt.toISOString()],
+    );
+
+    if (!result.rowCount) return null;
+
+    const row = result.rows[0];
+    const previousExpiry = row.previous_verification_token_expires_at;
+
+    return {
+      user: rowToUser(row),
+      previousTokenHash:
+        row.previous_verification_token_hash ?? undefined,
+      previousTokenExpiresAt:
+        previousExpiry == null
+          ? undefined
+          : new Date(previousExpiry).toISOString(),
+    };
+  },
+
+  async restoreEmailVerificationTokenIfCurrent(
+    email: string,
+    currentTokenHash: string,
+    previousTokenHash?: string,
+    previousTokenExpiresAt?: string,
+  ): Promise<boolean> {
+    const result = await getPool().query(
+      `UPDATE users
+       SET verification_token = NULL,
+           verification_token_hash = $3,
+           verification_token_expires_at = $4
+       WHERE LOWER(email) = LOWER($1)
+         AND verification_token_hash = $2
+         AND COALESCE(email_verified, FALSE) = FALSE`,
+      [
+        email,
+        currentTokenHash,
+        previousTokenHash ?? null,
+        previousTokenExpiresAt ?? null,
+      ],
+    );
+
+    return (result.rowCount ?? 0) === 1;
+  },
   async issuePasswordResetToken(
     email: string,
     tokenHash: string,

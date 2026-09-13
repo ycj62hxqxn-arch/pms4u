@@ -16,6 +16,38 @@ export async function rotateEmailVerificationToken(
   );
 }
 
+export async function beginEmailVerificationTokenRotation(
+  email: string,
+  rawToken: string,
+): Promise<{
+  user: UserRecord;
+  previousTokenHash?: string;
+  previousTokenExpiresAt?: string;
+} | null> {
+  const tokenHash = hashVerificationToken(rawToken);
+  const expiresAt = getVerificationTokenExpiryDate();
+
+  return store.rotateEmailVerificationTokenWithPrevious(
+    email,
+    tokenHash,
+    expiresAt,
+  );
+}
+
+export async function rollbackEmailVerificationTokenRotation(
+  email: string,
+  candidateRawToken: string,
+  previousTokenHash?: string,
+  previousTokenExpiresAt?: string,
+): Promise<boolean> {
+  return store.restoreEmailVerificationTokenIfCurrent(
+    email,
+    hashVerificationToken(candidateRawToken),
+    previousTokenHash,
+    previousTokenExpiresAt,
+  );
+}
+
 export type UserRecord = {
   id: string;
   name: string;

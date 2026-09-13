@@ -1,7 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { rotateEmailVerificationToken } from "@/lib/auth";
+import {
+  beginEmailVerificationTokenRotation,
+  rollbackEmailVerificationTokenRotation,
+} from "@/lib/auth";
 import { sendVerificationEmail } from "@/lib/mailer";
 
 const resendSchema = z.object({
@@ -29,12 +32,12 @@ export async function POST(request: Request) {
 
     const token = randomUUID();
 
-    const user = await rotateEmailVerificationToken(
+    const rotation = await beginEmailVerificationTokenRotation(
       parsed.data.email,
       token,
     );
 
-    if (!user) {
+    if (!rotation) {
       return NextResponse.json(
         { message: genericMessage },
         { status: 200 },
@@ -42,10 +45,26 @@ export async function POST(request: Request) {
     }
 
     const mailResult = await sendVerificationEmail({
-      to: user.email,
-      name: user.name,
+      to: rotation.user.email,
+      name: rotation.user.name,
       token,
     });
+
+    if (!mailResult.delivered && process.env.NODE_ENV === "production") {
+      const restored = await rollbackEmailVerificationTokenRotation(
+        rotation.user.email,
+        token,
+        rotation.previousTokenHash,
+        rotation.previousTokenExpiresAt,
+      );
+
+      if (!restored) {
+        console.error(
+          "[AUTH] Verification token rollback skipped because the candidate token is no longer current.",
+          { email: rotation.user.email },
+        );
+      }
+    }
 
     return NextResponse.json(
       {
