@@ -66,3 +66,114 @@ export async function sendVerificationEmail(payload: VerificationPayload) {
     return { delivered: false, fallback: true, verifyUrl };
   }
 }
+
+type PasswordResetPayload = {
+  to: string;
+  name: string;
+  token: string;
+};
+
+export async function sendPasswordResetEmail(
+  payload: PasswordResetPayload,
+) {
+  const resetUrl =
+    `${getAppUrl()}/reset-password?token=${encodeURIComponent(payload.token)}`;
+
+  const smtpHost = process.env.SMTP_HOST;
+  const smtpUser = process.env.SMTP_USER;
+  const smtpPass = process.env.SMTP_PASS;
+  const smtpFrom = process.env.SMTP_FROM;
+
+  const hasPlaceholderCreds = [smtpUser, smtpPass, smtpFrom]
+    .filter(Boolean)
+    .some((value) =>
+      String(value).includes("replace-with-real"),
+    );
+
+  if (
+    !smtpHost ||
+    !smtpUser ||
+    !smtpPass ||
+    !smtpFrom ||
+    hasPlaceholderCreds
+  ) {
+    console.info(
+      "[MAIL] SMTP not configured; password reset delivery skipped:",
+      { to: payload.to },
+    );
+
+    return {
+      delivered: false,
+      fallback: true,
+      resetUrl,
+    };
+  }
+
+  const nodemailer = await import("nodemailer");
+
+  const transport = nodemailer.createTransport({
+    host: smtpHost,
+    port: Number(process.env.SMTP_PORT || 587),
+    secure:
+      String(process.env.SMTP_SECURE || "false") === "true",
+    auth: {
+      user: smtpUser,
+      pass: smtpPass,
+    },
+  });
+
+  try {
+    const info = await transport.sendMail({
+      from: smtpFrom,
+      to: payload.to,
+      subject: "PulseNet: Reset your password",
+      text:
+        `Hi ${payload.name},\n\n` +
+        `A password reset was requested for your PulseNet account.\n\n` +
+        `Reset your password here:\n${resetUrl}\n\n` +
+        `This link expires shortly and can only be used once.\n\n` +
+        `If you did not request this, you can ignore this email.\n\n` +
+        `PulseNet Team`,
+      html:
+        `<p>Hi ${payload.name},</p>` +
+        `<p>A password reset was requested for your PulseNet account.</p>` +
+        `<p><a href="${resetUrl}">Reset your password</a></p>` +
+        `<p>This link expires shortly and can only be used once.</p>` +
+        `<p>If you did not request this, you can ignore this email.</p>` +
+        `<p>PulseNet Team</p>`,
+    });
+
+    console.info(
+      "[MAIL] Password reset email accepted by SMTP:",
+      {
+        messageId: info.messageId,
+        acceptedCount: info.accepted?.length ?? 0,
+        rejectedCount: info.rejected?.length ?? 0,
+        response: info.response,
+      },
+    );
+
+    return {
+      delivered: true,
+      fallback: false,
+      resetUrl,
+    };
+  } catch (error) {
+    console.error(
+      "[MAIL] Password reset delivery failed:",
+      {
+        to: payload.to,
+        message:
+          error instanceof Error
+            ? error.message
+            : String(error),
+      },
+    );
+
+    return {
+      delivered: false,
+      fallback: true,
+      resetUrl,
+    };
+  }
+}

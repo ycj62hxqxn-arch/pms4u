@@ -29,16 +29,22 @@ export async function POST(request: Request) {
     return NextResponse.json({ message: "Invalid email or password." }, { status: 401 });
   }
 
-  if (!user.emailVerified) {
+  const ok = await verifyPassword(password, user.passwordHash);
+  if (!ok) {
     return NextResponse.json(
-      { message: "Please verify your email first." },
-      { status: 403 },
+      { message: "Invalid email or password.", code: "INVALID_CREDENTIALS" },
+      { status: 401 },
     );
   }
 
-  const ok = await verifyPassword(password, user.passwordHash);
-  if (!ok) {
-    return NextResponse.json({ message: "Invalid email or password." }, { status: 401 });
+  if (!user.emailVerified) {
+    return NextResponse.json(
+      {
+        message: "Please verify your email before signing in.",
+        code: "EMAIL_VERIFICATION_REQUIRED",
+      },
+      { status: 403 },
+    );
   }
 
   const publicUser = toPublicUser(user);

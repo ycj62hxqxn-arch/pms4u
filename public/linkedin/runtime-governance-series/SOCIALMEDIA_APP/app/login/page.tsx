@@ -10,6 +10,9 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [verificationRequired, setVerificationRequired] = useState(false);
+  const [resendMessage, setResendMessage] = useState("");
+  const [resendLoading, setResendLoading] = useState(false);
   const [verified, setVerified] = useState<"0" | "1" | "">("");
 
   useEffect(() => {
@@ -39,13 +42,57 @@ export default function LoginPage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email, password }),
     });
-    const data = (await res.json().catch(() => ({}))) as { message?: string };
+    const data = (await res.json().catch(() => ({}))) as {
+      message?: string;
+      code?: string;
+    };
+
     if (!res.ok) {
       setLoading(false);
       setError(data.message ?? "Login failed.");
+      setVerificationRequired(
+        data.code === "EMAIL_VERIFICATION_REQUIRED",
+      );
       return;
     }
+
+    setVerificationRequired(false);
     router.push("/feed");
+  }
+
+  async function resendVerification() {
+    if (!email || resendLoading) return;
+
+    setResendLoading(true);
+    setResendMessage("");
+
+    try {
+      const res = await fetch(
+        "/api/auth/resend-verification",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ email }),
+        },
+      );
+
+      const data = (await res.json().catch(() => ({}))) as {
+        message?: string;
+      };
+
+      setResendMessage(
+        data.message ??
+          "If an eligible account exists, a verification email has been sent.",
+      );
+    } catch {
+      setResendMessage(
+        "Unable to request a new verification email.",
+      );
+    } finally {
+      setResendLoading(false);
+    }
   }
 
   return (
@@ -93,10 +140,44 @@ export default function LoginPage() {
             />
           </div>
 
+          <div className="flex justify-end">
+            <Link
+              href="/forgot-password"
+              className="text-xs font-medium text-violet-400 transition-colors hover:text-violet-300"
+            >
+              Forgot password?
+            </Link>
+          </div>
+
           {error && (
             <p className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-300">
               {error}
             </p>
+          )}
+
+          {verificationRequired && (
+            <div className="space-y-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-3">
+              <p className="text-sm text-amber-200">
+                Your credentials are correct, but your email address must be verified before sign in.
+              </p>
+
+              <button
+                type="button"
+                disabled={resendLoading}
+                onClick={resendVerification}
+                className="text-sm font-semibold text-violet-300 hover:text-violet-200 disabled:opacity-50"
+              >
+                {resendLoading
+                  ? "Sending…"
+                  : "Resend verification email"}
+              </button>
+
+              {resendMessage && (
+                <p className="text-xs text-zinc-400">
+                  {resendMessage}
+                </p>
+              )}
+            </div>
           )}
 
           <button

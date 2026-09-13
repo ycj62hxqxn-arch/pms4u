@@ -26,6 +26,8 @@ export type UserRecord = {
   verificationToken?: string;
   verificationTokenHash?: string;
   verificationTokenExpiresAt?: string;
+  passwordResetTokenHash?: string;
+  passwordResetTokenExpiresAt?: string;
   termsAcceptedAt?: string;
   bio?: string;
   location?: string;
@@ -46,6 +48,7 @@ type PublicUser = Pick<
 
 const SESSION_COOKIE = "pulsenet_session";
 const DEFAULT_VERIFICATION_TOKEN_TTL_MS = 1000 * 60 * 60 * 24;
+const DEFAULT_PASSWORD_RESET_TOKEN_TTL_MS = 1000 * 60 * 30;
 
 
 function getErrorCode(error: unknown): unknown {
@@ -158,4 +161,46 @@ export function getVerificationTokenExpiryDate(now = new Date()): Date {
 export async function consumeEmailVerificationToken(token: string): Promise<UserRecord | null> {
   const tokenHash = hashVerificationToken(token);
   return store.consumeEmailVerificationToken(tokenHash, token, new Date());
+}
+
+export function hashPasswordResetToken(token: string): string {
+  return createHash("sha256").update(token).digest("hex");
+}
+
+export function getPasswordResetTokenExpiryDate(now = new Date()): Date {
+  const ttlFromEnv = Number(
+    process.env.PASSWORD_RESET_TOKEN_TTL_MS ??
+      DEFAULT_PASSWORD_RESET_TOKEN_TTL_MS,
+  );
+
+  const ttlMs =
+    Number.isFinite(ttlFromEnv) && ttlFromEnv > 0
+      ? ttlFromEnv
+      : DEFAULT_PASSWORD_RESET_TOKEN_TTL_MS;
+
+  return new Date(now.getTime() + ttlMs);
+}
+
+export async function issuePasswordResetToken(
+  email: string,
+  rawToken: string,
+): Promise<UserRecord | null> {
+  const tokenHash = hashPasswordResetToken(rawToken);
+  const expiresAt = getPasswordResetTokenExpiryDate();
+
+  return store.issuePasswordResetToken(email, tokenHash, expiresAt);
+}
+
+export async function consumePasswordResetToken(
+  rawToken: string,
+  newPassword: string,
+): Promise<UserRecord | null> {
+  const tokenHash = hashPasswordResetToken(rawToken);
+  const passwordHash = await hashPassword(newPassword);
+
+  return store.consumePasswordResetToken(
+    tokenHash,
+    passwordHash,
+    new Date(),
+  );
 }

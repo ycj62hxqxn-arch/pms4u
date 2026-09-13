@@ -12,6 +12,8 @@ type UserRow = {
   verification_token: string | null;
   verification_token_hash: string | null;
   verification_token_expires_at: Date | string | null;
+  password_reset_token_hash: string | null;
+  password_reset_token_expires_at: Date | string | null;
   terms_accepted_at: Date | string | null;
   bio: string | null;
   location: string | null;
@@ -44,6 +46,8 @@ function rowToUser(row: UserRow): UserRecord {
     verificationToken: row.verification_token ?? undefined,
     verificationTokenHash: row.verification_token_hash ?? undefined,
     verificationTokenExpiresAt: optionalIso(row.verification_token_expires_at),
+    passwordResetTokenHash: row.password_reset_token_hash ?? undefined,
+    passwordResetTokenExpiresAt: optionalIso(row.password_reset_token_expires_at),
     termsAcceptedAt: optionalIso(row.terms_accepted_at),
     bio: row.bio ?? undefined,
     location: row.location ?? undefined,
@@ -190,6 +194,51 @@ async rotateEmailVerificationToken(
 
   return rowToUser(result.rows[0]);
 },
+  async issuePasswordResetToken(
+    email: string,
+    tokenHash: string,
+    expiresAt: Date,
+  ): Promise<UserRecord | null> {
+    const result = await getPool().query<UserRow>(
+      `UPDATE users
+       SET password_reset_token_hash = $2,
+           password_reset_token_expires_at = $3
+       WHERE LOWER(email) = LOWER($1)
+         AND COALESCE(email_verified, FALSE) = TRUE
+       RETURNING *`,
+      [email, tokenHash, expiresAt.toISOString()],
+    );
+
+    if (!result.rowCount) {
+      return null;
+    }
+
+    return rowToUser(result.rows[0]);
+  },
+
+  async consumePasswordResetToken(
+    tokenHash: string,
+    passwordHash: string,
+    now: Date,
+  ): Promise<UserRecord | null> {
+    const result = await getPool().query<UserRow>(
+      `UPDATE users
+       SET password_hash = $2,
+           password_reset_token_hash = NULL,
+           password_reset_token_expires_at = NULL
+       WHERE password_reset_token_hash = $1
+         AND password_reset_token_expires_at > $3
+       RETURNING *`,
+      [tokenHash, passwordHash, now.toISOString()],
+    );
+
+    if (!result.rowCount) {
+      return null;
+    }
+
+    return rowToUser(result.rows[0]);
+  },
+
   async readPosts(): Promise<PostRecord[]> {
     const result = await getPool().query(
       "SELECT * FROM posts ORDER BY created_at DESC",
