@@ -11,6 +11,49 @@ function getAppUrl() {
   return "http://localhost:3000";
 }
 
+function extractEmailDomain(value: string | undefined) {
+  if (!value) return null;
+
+  const angleMatch = value.match(/<([^<>]+)>/);
+  const candidate = (angleMatch?.[1] ?? value).trim();
+  const at = candidate.lastIndexOf("@");
+
+  if (at === -1 || at === candidate.length - 1) return null;
+
+  return candidate.slice(at + 1).trim().toLowerCase();
+}
+
+function extractHostDomain(value: string | undefined) {
+  if (!value) return null;
+
+  const host = value.trim().toLowerCase().replace(/\.$/, "");
+  const parts = host.split(".").filter(Boolean);
+
+  if (parts.length < 2) return host || null;
+
+  return parts.slice(-2).join(".");
+}
+
+function logSmtpRouteDiagnostics(params: {
+  smtpHost?: string;
+  smtpUser?: string;
+  smtpFrom?: string;
+}) {
+  const smtpHostDomain = extractHostDomain(params.smtpHost);
+  const smtpUserDomain = extractEmailDomain(params.smtpUser);
+  const fromDomain = extractEmailDomain(params.smtpFrom);
+
+  console.info("[MAIL] SMTP route diagnostics:", {
+    smtpHostDomain,
+    smtpUserDomain,
+    fromDomain,
+    fromMatchesUserDomain:
+      Boolean(fromDomain) &&
+      Boolean(smtpUserDomain) &&
+      fromDomain === smtpUserDomain,
+  });
+}
+
 export async function sendVerificationEmail(payload: VerificationPayload) {
   const verifyUrl = `${getAppUrl()}/verify-email?token=${encodeURIComponent(payload.token)}`;
 
@@ -42,6 +85,12 @@ export async function sendVerificationEmail(payload: VerificationPayload) {
   });
 
   try {
+    logSmtpRouteDiagnostics({
+      smtpHost,
+      smtpUser,
+      smtpFrom,
+    });
+
     const info = await transport.sendMail({
       from: smtpFrom,
       to: payload.to,
@@ -123,6 +172,12 @@ export async function sendPasswordResetEmail(
   });
 
   try {
+    logSmtpRouteDiagnostics({
+      smtpHost,
+      smtpUser,
+      smtpFrom,
+    });
+
     const info = await transport.sendMail({
       from: smtpFrom,
       to: payload.to,
